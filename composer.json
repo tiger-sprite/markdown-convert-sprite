@@ -1,0 +1,27 @@
+{
+    "name": "ga-convert/export-pdf",
+    "description": "Convert Markdown to PDF with GitHub style",
+    "type": "library",
+    "require": {
+        "php": ">=7.2",
+        "cebe/markdown": "^1.2",
+        "knplabs/knp-snappy": "^1.4",
+        "dompdf/dompdf": "^2.0",
+        "tecnickcom/tcpdf": "^6.6"
+    },
+    "config": {
+        "vendor-dir": "composer/ga"
+    },
+    "autoload": {
+        "psr-4": {
+            "GAConvert\\ExportPDF\\": "ga-convert/exportPDF/"
+        }
+    },
+    "authors": [
+        {
+            "name": "GA Convert",
+            "email": "info@gaconvert.com"
+        }
+    ],
+    "minimum-stability": "stable"
+}

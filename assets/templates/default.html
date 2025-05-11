@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{title}}</title>
+  <style>
+    @font-face {
+      font-family: 'CustomFont';
+      src: local('Microsoft YaHei'), local('SimHei'), local('SimSun');
+      font-weight: normal;
+      font-style: normal;
+    }
+
+    body {
+      font-family: 'CustomFont', sans-serif;
+    }
+
+    {{styles}}
+  </style>
+</head>
+<body>
+  <div class="markdown-body">
+    {{content}}
+  </div>
+</body>
+</html>
