@@ -257,23 +257,19 @@ class DompdfGenerator extends AbstractPDFGenerator
             // 尝试增加内存限制到512M (可能会受到服务器配置限制)
             ini_set('memory_limit', '512M');
 
-            // 设置字体目录
-            $fontDir = $this->options['font_dir'] ?? GA_PATH . 'assets/fonts';
+            // 设置字体工作目录 - 使用 cache/fonts 存放生成的字体文件
+            $fontDir = $this->options['font_dir'] ?? GA_CACHE_DIR . 'fonts';
             $fontDir = $this->fixPath($fontDir);
             if (!is_dir($fontDir)) {
-                mkdir($fontDir, 0755, true);
+                // 创建目录时使用 777 权限确保 CLI 和 Web 都能正常写入
+                mkdir($fontDir, 0777, true);
+                // 在某些系统上，mkdir 可能不会设置正确的权限，所以再次确保
+                chmod($fontDir, 0777);
             }
             $this->dompdfOptions->setFontDir($fontDir);
 
-            // 设置字体缓存目录 - 使用项目根目录的 cache/fonts
-            $fontCache = $this->options['font_cache'] ?? GA_CACHE_DIR . 'fonts';
-            $fontCache = $this->fixPath($fontCache);
-            if (!is_dir($fontCache)) {
-                // 创建目录时使用 777 权限确保 CLI 和 Web 都能正常写入
-                mkdir($fontCache, 0777, true);
-                // 在某些系统上，mkdir 可能不会设置正确的权限，所以再次确保
-                chmod($fontCache, 0777);
-            }
+            // 设置字体缓存目录 - 与字体目录相同
+            $fontCache = $fontDir;
             $this->dompdfOptions->setFontCache($fontCache);
 
             // 创建 Dompdf 实例
@@ -702,35 +698,29 @@ class DompdfGenerator extends AbstractPDFGenerator
             'PingFang Regular.ttf' => 'PingFang'
         ];
 
-        // 尝试注册字体目录中的字体
-        $fontsPath = $this->fixPath(GA_PATH . 'assets' . DIRECTORY_SEPARATOR . 'fonts');
+        // 从 assets/fonts 读取静态字体文件，生成的文件保存到 cache/fonts
+        $assetsPath = $this->fixPath(GA_PATH . 'assets' . DIRECTORY_SEPARATOR . 'fonts');
 
-        // 首先尝试注册字体目录中的字体
+        // 首先尝试注册 assets/fonts 目录中的静态字体文件
         foreach ($priorityFonts as $fontFile => $fontFamily) {
-            // 检查可能的子目录
+            // 检查 assets/fonts 目录中的静态字体文件
             $possiblePaths = [
-                $fontsPath . DIRECTORY_SEPARATOR . $fontFile,
-                $fontsPath . DIRECTORY_SEPARATOR . 'base' . DIRECTORY_SEPARATOR . $fontFile,
-                $fontsPath . DIRECTORY_SEPARATOR . strtolower($fontFamily) . DIRECTORY_SEPARATOR . $fontFile
+                $assetsPath . DIRECTORY_SEPARATOR . $fontFile,
+                $assetsPath . DIRECTORY_SEPARATOR . 'base' . DIRECTORY_SEPARATOR . $fontFile,
+                $assetsPath . DIRECTORY_SEPARATOR . strtolower($fontFamily) . DIRECTORY_SEPARATOR . $fontFile
             ];
 
-            foreach ($possiblePaths as $globalFontPath) {
-                $globalFontPath = $this->fixPath($globalFontPath);
-                if (file_exists($globalFontPath)) {
-                    // 复制字体到dompdf字体目录
-                    $destinationFile = $this->fixPath($fontDir . DIRECTORY_SEPARATOR . $fontFile);
-
-                    if (!file_exists($destinationFile)) {
-                        if (@copy($globalFontPath, $destinationFile)) {
-                            // 成功复制字体
-                        } else {
-                            continue;
-                        }
-                    }
-
-                    // 注册字体
-                    if ($this->registerFont($fontFamily, $fontFile, $fontDir)) {
+            foreach ($possiblePaths as $staticFontPath) {
+                $staticFontPath = $this->fixPath($staticFontPath);
+                if (file_exists($staticFontPath)) {
+                    // 注册字体（DOMPDF 会自动在 fontDir 中生成处理后的文件）
+                    if ($this->registerFont($fontFamily, $staticFontPath, $fontDir)) {
                         $this->usedChineseFont = $fontFamily;
+                        Logger::info("Successfully registered font from assets", [
+                            'font_family' => $fontFamily,
+                            'source_path' => $staticFontPath,
+                            'work_dir' => $fontDir
+                        ]);
                         return; // 成功注册就返回
                     }
                 }
@@ -782,22 +772,17 @@ class DompdfGenerator extends AbstractPDFGenerator
             }
 
             foreach ($chineseFonts as $fontFile => $fontFamily) {
-                $fontPath = $this->fixPath($systemFontDir . DIRECTORY_SEPARATOR . $fontFile);
-                $destinationFile = $this->fixPath($fontDir . DIRECTORY_SEPARATOR . $fontFile);
+                $systemFontPath = $this->fixPath($systemFontDir . DIRECTORY_SEPARATOR . $fontFile);
 
-                if (file_exists($fontPath)) {
-                    // 复制字体文件到字体目录
-                    if (!file_exists($destinationFile)) {
-                        if (@copy($fontPath, $destinationFile)) {
-                            // 成功复制字体
-                        } else {
-                            continue;
-                        }
-                    }
-
-                    // 注册字体
-                    if ($this->registerFont($fontFamily, $fontFile, $fontDir)) {
+                if (file_exists($systemFontPath)) {
+                    // 直接注册系统字体，DOMPDF 会在 fontDir 中生成处理后的文件
+                    if ($this->registerFont($fontFamily, $systemFontPath, $fontDir)) {
                         $this->usedChineseFont = $fontFamily;
+                        Logger::info("Successfully registered system font", [
+                            'font_family' => $fontFamily,
+                            'source_path' => $systemFontPath,
+                            'work_dir' => $fontDir
+                        ]);
                         return; // 成功注册一个字体就返回
                     }
                 }
@@ -809,15 +794,15 @@ class DompdfGenerator extends AbstractPDFGenerator
      * 注册字体到Dompdf
      *
      * @param string $fontFamily 字体名称
-     * @param string $fontFile 字体文件名
-     * @param string $fontDir 字体目录
+     * @param string $fontPath 字体文件完整路径
+     * @param string $fontDir 字体工作目录（生成的文件保存位置）
      * @return bool 是否成功注册
      */
-    private function registerFont(string $fontFamily, string $fontFile, string $fontDir): bool
+    private function registerFont(string $fontFamily, string $fontPath, string $fontDir): bool
     {
         try {
+            $fontPath = $this->fixPath($fontPath);
             $fontDir = $this->fixPath($fontDir);
-            $fontPath = $this->fixPath($fontDir . DIRECTORY_SEPARATOR . $fontFile);
 
             if (!file_exists($fontPath)) {
                 return false;
@@ -836,6 +821,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 ];
 
                 foreach ($styles as $style) {
+                    // 注册字体，DOMPDF 会自动在 fontDir 中生成处理后的文件
                     $fontMetrics->registerFont($style, $fontPath);
                 }
 
@@ -844,6 +830,11 @@ class DompdfGenerator extends AbstractPDFGenerator
 
             return false;
         } catch (\Exception $e) {
+            Logger::warning("Failed to register font", [
+                'font_family' => $fontFamily,
+                'font_path' => $fontPath,
+                'error' => $e->getMessage()
+            ]);
             return false;
         }
     }

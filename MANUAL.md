@@ -6,7 +6,6 @@
 2. [安装](#安装)
 3. [快速入门](#快速入门)
 4. [PDF生成器](#pdf生成器)
-   - [TCPDF](#tcpdf)
    - [DOMPDF](#dompdf)
    - [wkhtmltopdf](#wkhtmltopdf)
 5. [API参考](#api参考)
@@ -18,16 +17,17 @@
 
 ## 介绍
 
-ExportPDF是一个强大的PHP模块，用于将Markdown文档转换为PDF格式。该模块支持多种PDF生成引擎，包括TCPDF、DOMPDF和wkhtmltopdf，使您可以根据不同的需求选择最适合的生成器。
+ExportPDF是一个强大的PHP模块，用于将Markdown文档转换为PDF格式。该模块支持两种主要的PDF生成引擎：DOMPDF和wkhtmltopdf，使您可以根据不同的需求选择最适合的生成器。
 
 **主要特点：**
 
-- 支持三种PDF生成引擎
+- 支持两种高质量PDF生成引擎
 - 支持从Markdown文件或字符串生成PDF
 - 完整的中文支持
 - 丰富的配置选项（页面大小、方向、边距等）
 - 提供简单易用的API和命令行接口
 - 支持批量转换文件
+- 智能环境检测和跨平台兼容性
 
 ## 安装
 
@@ -106,12 +106,7 @@ require_once 'vendor/autoload.php';
 <?php
 require_once 'vendor/autoload.php';
 
-// 使用TCPDF生成器
-\GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf', [
-    'generator' => 'tcpdf'
-]);
-
-// 使用DOMPDF生成器
+// 使用DOMPDF生成器（默认）
 \GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf', [
     'generator' => 'dompdf'
 ]);
@@ -124,74 +119,30 @@ require_once 'vendor/autoload.php';
 
 ## PDF生成器
 
-ExportPDF支持三种不同的PDF生成引擎，每种都有其独特的优势和适用场景。
-
-### TCPDF
-
-TCPDF是一个纯PHP实现的PDF生成库，不需要外部依赖。
-
-**特点：**
-
-- 完全用PHP编写，无需外部依赖
-- 支持Unicode和复杂的文本布局
-- 支持高级PDF特性（表单、数字签名等）
-- 内存占用较高，适合中小型文档
-
-**使用示例：**
-
-```php
-$options = [
-    'generator' => 'tcpdf',
-    'format' => 'A4',
-    'orientation' => 'P',  // P=纵向，L=横向
-    'margin' => [
-        'top' => 20,
-        'right' => 15,
-        'bottom' => 20,
-        'left' => 15,
-    ],
-    'title' => '文档标题',
-    'author' => '作者名',
-    'header' => [
-        'enabled' => true,
-        'text' => '页眉文本',
-        'line' => true,
-    ],
-    'footer' => [
-        'enabled' => true,
-        'page_number' => true,
-    ],
-    // 字体配置
-    'fonts' => [
-        'default' => 'helvetica',
-        'chinese' => 'simhei',  // 使用内置的黑体字体
-    ],
-];
-
-\GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf', $options);
-```
+ExportPDF支持两种高质量的PDF生成引擎，每种都有其独特的优势和适用场景。
 
 ### DOMPDF
 
-DOMPDF是一个基于CSS的HTML到PDF转换器，擅长处理CSS样式。
+DOMPDF是一个基于CSS的HTML到PDF转换器，擅长处理CSS样式。这是项目的默认生成器。
 
 **特点：**
 
+- 纯PHP实现，无需外部依赖
 - 良好的CSS支持
-- 简单易用
+- 简单易用，性能稳定
 - 对于文本排版表现良好
-- 处理复杂布局时性能可能受限
+- 支持中文字符显示
+- 自动字体缓存管理
 
 **使用示例：**
 
 ```php
 $options = [
-    'generator' => 'dompdf',
+    'generator' => 'dompdf',  // 默认生成器
     'format' => 'A4',
     'orientation' => 'portrait',  // portrait或landscape
     'margin' => 20,  // 统一边距（毫米）
     'title' => '文档标题',
-    'css' => 'body { font-family: SimSun; }',  // 自定义CSS
 ];
 
 \GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf', $options);
@@ -206,15 +157,47 @@ wkhtmltopdf是一个基于WebKit的HTML到PDF转换工具，提供最接近浏�
 - 渲染效果最接近浏览器
 - 完整支持HTML5、CSS3和JavaScript
 - 适合复杂布局和高保真度需求
+- 优秀的字体渲染和CSS支持
 - 依赖外部二进制文件
 
 **安装wkhtmltopdf：**
 
-在使用wkhtmltopdf生成器前，您需要先安装wkhtmltopdf二进制文件：
+#### Windows
+从[wkhtmltopdf官方网站](https://wkhtmltopdf.org/downloads.html)下载安装程序。
+安装后即可直接使用，无需额外依赖。
 
-- Windows: 从[wkhtmltopdf官方网站](https://wkhtmltopdf.org/downloads.html)下载安装程序
-- Linux: `sudo apt-get install wkhtmltopdf`或`sudo yum install wkhtmltopdf`
-- macOS: `brew install wkhtmltopdf`
+#### macOS
+```bash
+brew install wkhtmltopdf
+```
+安装后即可直接使用，无需额外依赖。
+
+#### Linux
+
+**CentOS/RHEL/Fedora:**
+```bash
+# 安装 wkhtmltopdf
+sudo yum install -y wkhtmltopdf
+
+# 安装 Xvfb（服务器环境必需）
+sudo yum install -y xorg-x11-server-Xvfb
+```
+
+**Ubuntu/Debian:**
+```bash
+# 安装 wkhtmltopdf
+sudo apt-get update
+sudo apt-get install -y wkhtmltopdf
+
+# 安装 Xvfb（服务器环境必需）
+sudo apt-get install -y xvfb
+```
+
+**Linux 特别说明：**
+- 在Linux服务器环境（无图形界面）中，wkhtmltopdf需要X11显示服务器
+- 系统会自动检测环境并使用`xvfb-run`提供虚拟显示服务器
+- 如果缺少Xvfb，日志中会显示安装提示
+- **桌面版Linux**（有图形界面）通常不需要额外依赖
 
 **使用示例：**
 
@@ -227,6 +210,8 @@ $options = [
     'title' => '文档标题',
     // 可选：指定wkhtmltopdf二进制文件路径
     'binary' => '/usr/local/bin/wkhtmltopdf',
+    // 可选：禁用xvfb自动检测（不推荐）
+    'disable_xvfb' => false,
 ];
 
 \GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf', $options);
@@ -278,11 +263,13 @@ $options = [
 
 | 选项 | 类型 | 默认值 | 说明 |
 |-----|------|-------|-----|
-| generator | string | 'tcpdf' | 使用的生成器（'tcpdf', 'dompdf', 'wkhtmltopdf'） |
+| generator | string | 'dompdf' | 使用的生成器（'dompdf', 'wkhtmltopdf'） |
 | format | string | 'A4' | 页面大小 ('A4', 'Letter', 'Legal'等) |
 | orientation | string | 'portrait' | 页面方向 ('portrait'或'landscape') |
 | margin | mixed | 20 | 页面边距（毫米）。可以是数字（所有边距相同）或数组 |
 | title | string | '' | 文档标题 |
+| binary | string | '' | wkhtmltopdf二进制文件路径（仅wkhtmltopdf） |
+| disable_xvfb | bool | false | 禁用xvfb自动检测（仅wkhtmltopdf） |
 
 ## 命令行使用
 
@@ -302,11 +289,12 @@ php php-bin/cli.php convert [options] <input> <output>
 
 选项：
 
-- `--generator=TYPE`: 指定生成器类型 (tcpdf, dompdf, wkhtmltopdf)
+- `--generator=TYPE`: 指定生成器类型 (dompdf, wkhtmltopdf)
 - `--format=FORMAT`: 指定页面格式 (A4, Letter, 等)
 - `--orientation=ORIENTATION`: 指定页面方向 (portrait, landscape)
 - `--margin=MARGIN`: 指定页面边距 (毫米)
-- `--title=TITLE`: 指定文档标题
+- `--binary=PATH`: 指定wkhtmltopdf二进制文件路径
+- `--overwrite`: 覆盖已存在的文件
 
 ### 批量转换
 
@@ -331,41 +319,7 @@ ExportPDF模块提供以下字体目录结构：
 
 > **重要提示**：`fonts/cache` 目录必须对Web服务器用户具有写入权限，否则PDF生成过程可能会失败或性能下降。
 
-### 自定义字体配置
-
-#### TCPDF字体
-
-对于TCPDF生成器，您可以通过以下方式配置字体：
-
-1. **使用内置字体**：
-```php
-$options = [
-    'generator' => 'tcpdf',
-    'fonts' => [
-        'default' => 'helvetica',
-        'chinese' => 'simhei',  // 使用内置的黑体字体
-    ],
-];
-```
-
-2. **指定字体文件路径**：
-```php
-$options = [
-    'generator' => 'tcpdf',
-    'fonts' => [
-        'default' => 'helvetica',
-        'chinese' => dirname(__FILE__) . '/assets/fonts/custom/myfont.ttf',
-    ],
-];
-```
-
-3. **指定字体目录**：
-```php
-$options = [
-    'generator' => 'tcpdf',
-    'fontDirectory' => dirname(__FILE__) . '/assets/fonts/base',
-];
-```
+### 字体配置
 
 #### DOMPDF字体
 
@@ -390,9 +344,7 @@ $options = [
 ];
 ```
 
-### 关于`.ufm`文件
 
-`.ufm`文件是Unicode字体度量文件，由TCPDF用于处理字体度量和字符映射。它们包含字符宽度、字体尺寸和Unicode映射等信息。这些文件对于TCPDF正确渲染字体（特别是CJK字符）是必需的，不应删除。
 
 ## 常见问题
 
@@ -400,27 +352,7 @@ $options = [
 
 **解决方案：**
 
-- **TCPDF**：设置支持中文的字体
-  ```php
-  $options = [
-      'generator' => 'tcpdf',
-      'fonts' => [
-          'chinese' => 'simhei',  // 使用内置的黑体字体
-      ],
-  ];
-  ```
-
-  或者使用自定义字体：
-  ```php
-  $options = [
-      'generator' => 'tcpdf',
-      'fonts' => [
-          'chinese' => '/path/to/chinese/font.ttf',
-      ],
-  ];
-  ```
-
-- **DOMPDF**：设置CSS样式使用系统中文字体
+- **DOMPDF**：通常自动支持中文字符，如有问题可设置CSS样式
   ```php
   $options = [
       'generator' => 'dompdf',
@@ -428,7 +360,13 @@ $options = [
   ];
   ```
 
-- **wkhtmltopdf**：一般自动支持系统字体，无需额外配置
+- **wkhtmltopdf**：自动支持系统字体，通常无需额外配置
+  ```php
+  $options = [
+      'generator' => 'wkhtmltopdf',
+      'css' => 'body { font-family: "Microsoft YaHei", "微软雅黑", sans-serif; }',
+  ];
+  ```
 
 ### 2. 为什么图片不显示？
 
@@ -442,56 +380,78 @@ $options = [
 - 确保图片文件存在且可访问
 - 将图片转换为常见格式（JPG、PNG、GIF）
 
-### 3. 如何自定义页眉和页脚？
+### 3. wkhtmltopdf 在不同平台的问题
 
-**使用TCPDF生成器：**
+#### Windows 和 macOS
+通常安装后即可直接使用，无需额外配置。
 
-```php
-$options = [
-    'generator' => 'tcpdf',
-    'header' => [
-        'enabled' => true,
-        'text' => '自定义页眉文本',
-        'line' => true,
-    ],
-    'footer' => [
-        'enabled' => true,
-        'text' => '自定义页脚文本',
-        'page_number' => true,
-    ],
-];
-```
+#### Linux 服务器环境
+
+**常见错误：** `wkhtmltopdf: cannot connect to X server`
+
+**解决方案：**
+
+1. **安装 Xvfb**（仅Linux服务器环境需要）：
+   ```bash
+   # CentOS/RHEL
+   sudo yum install -y xorg-x11-server-Xvfb
+
+   # Ubuntu/Debian
+   sudo apt-get install -y xvfb
+   ```
+
+2. **系统会自动检测并使用 xvfb-run**，无需手动配置
+
+3. **检查日志文件**：查看 `cache/pdf-converter-*.log` 获取详细错误信息
+
+**注意：** 桌面版Linux（有图形界面）通常不需要Xvfb
 
 ## 故障排除
 
 ### PDF生成失败，没有错误消息
 
-1. 检查PHP错误日志
-2. 增加PHP内存限制：`ini_set('memory_limit', '256M');`
-3. 确保输出目录存在且可写
-4. 确保`fonts/cache`目录具有正确的写入权限
-5. 尝试使用不同的生成器
+1. **检查日志文件**：查看 `cache/pdf-converter-*.log` 获取详细错误信息
+2. **检查PHP错误日志**
+3. **增加PHP内存限制**：`ini_set('memory_limit', '256M');`
+4. **确保输出目录存在且可写**
+5. **检查目录权限**：运行 `php check-permissions.php`
+6. **尝试使用不同的生成器**
 
 ### wkhtmltopdf生成器不工作
 
-1. 确保wkhtmltopdf已正确安装
-2. 验证二进制文件路径是否正确：
+1. **确保wkhtmltopdf已正确安装**：
+   ```bash
+   wkhtmltopdf --version
+   ```
+
+2. **Linux环境检查Xvfb**：
+   ```bash
+   # 检查是否安装
+   which xvfb-run
+
+   # 如果未安装
+   sudo yum install -y xorg-x11-server-Xvfb  # CentOS
+   sudo apt-get install -y xvfb              # Ubuntu
+   ```
+
+3. **验证二进制文件路径**：
    ```php
    $options = [
        'generator' => 'wkhtmltopdf',
-       'binary' => '/正确/路径/到/wkhtmltopdf',
+       'binary' => '/usr/bin/wkhtmltopdf',  // 确保路径正确
    ];
    ```
-3. 确保PHP有执行外部命令的权限
-4. 在命令行中测试wkhtmltopdf是否正常工作
+
+4. **检查PHP执行权限**：确保PHP有执行外部命令的权限
 
 ### 内存溢出错误
 
 处理大型文档可能导致内存问题，尝试：
 
-1. 增加PHP内存限制：`ini_set('memory_limit', '512M');`
-2. 分割大文档为多个小文档
-3. 使用wkhtmltopdf生成器（通常内存占用较低）
+1. **增加PHP内存限制**：`ini_set('memory_limit', '512M');`
+2. **分割大文档**为多个小文档
+3. **使用wkhtmltopdf生成器**（通常内存占用较低）
+4. **优化图片大小**和数量
 
 ## 开发者信息
 

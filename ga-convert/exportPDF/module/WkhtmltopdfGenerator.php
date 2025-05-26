@@ -40,10 +40,25 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
         $this->binary = $options['binary'] ?? $this->findBinary();
 
         if ($this->isSupported()) {
+            // 记录 wkhtmltopdf 初始化信息
+            Logger::info("Initializing wkhtmltopdf generator", [
+                'binary_path' => $this->binary,
+                'environment' => DIRECTORY_SEPARATOR === '\\' ? 'Windows' : 'Linux',
+                'display' => getenv('DISPLAY') ?: 'not set'
+            ]);
+
             // 在 Linux 环境下，如果需要使用 xvfb-run，则修改二进制路径
             $effectiveBinary = $this->getEffectiveBinary();
             $this->pdf = new Pdf($effectiveBinary);
             $this->configurePdf();
+        } else {
+            // 记录不支持的原因
+            Logger::fatal("wkhtmltopdf not supported", [
+                'binary_path' => $this->binary ?: 'not found',
+                'binary_exists' => $this->binary ? file_exists($this->binary) : false,
+                'binary_executable' => $this->binary && file_exists($this->binary) ? is_executable($this->binary) : false,
+                'environment' => DIRECTORY_SEPARATOR === '\\' ? 'Windows' : 'Linux'
+            ]);
         }
     }
 
@@ -201,7 +216,15 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             $xvfbPath = $this->findXvfb();
             if ($xvfbPath) {
                 // 使用 xvfb-run 包装 wkhtmltopdf
+                Logger::info("Using xvfb-run for headless environment: {$xvfbPath}");
                 return "{$xvfbPath} -a -s \"-screen 0 1024x768x24\" {$this->binary}";
+            } else {
+                // 找不到 xvfb-run，记录警告
+                Logger::warning("Running in headless environment but xvfb-run not found. PDF generation may fail.", [
+                    'environment' => 'Linux headless',
+                    'display' => getenv('DISPLAY') ?: 'not set',
+                    'solution' => 'Install xvfb: sudo yum install -y xorg-x11-server-Xvfb (CentOS/RHEL) or sudo apt-get install -y xvfb (Ubuntu/Debian)'
+                ]);
             }
         }
 
