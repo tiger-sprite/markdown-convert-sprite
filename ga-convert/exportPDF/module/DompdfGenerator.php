@@ -269,7 +269,10 @@ class DompdfGenerator extends AbstractPDFGenerator
             $fontCache = $this->options['font_cache'] ?? GA_CACHE_DIR . 'fonts';
             $fontCache = $this->fixPath($fontCache);
             if (!is_dir($fontCache)) {
-                mkdir($fontCache, 0755, true);
+                // 创建目录时使用 777 权限确保 CLI 和 Web 都能正常写入
+                mkdir($fontCache, 0777, true);
+                // 在某些系统上，mkdir 可能不会设置正确的权限，所以再次确保
+                chmod($fontCache, 0777);
             }
             $this->dompdfOptions->setFontCache($fontCache);
 

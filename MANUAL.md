@@ -56,13 +56,19 @@ composer install
 
 3. **设置目录权限**
 
-确保以下目录具有正确的写入权限：
+运行权限初始化脚本：
 
 ```bash
-chmod -R 755 cache/fonts
+php init-permissions.php
 ```
 
-> 重要：`cache/fonts` 目录必须对Web服务器用户具有写入权限，否则PDF生成过程可能会失败或性能下降。
+或者手动设置目录权限：
+
+```bash
+chmod -R 777 cache/
+```
+
+> 重要：`cache/` 目录及其子目录必须对Web服务器用户和CLI用户都具有写入权限，否则PDF生成过程可能会失败或性能下降。建议使用 777 权限确保兼容性。
 
 4. **验证安装**
 
