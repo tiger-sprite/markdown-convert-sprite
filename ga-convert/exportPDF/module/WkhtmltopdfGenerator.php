@@ -40,7 +40,9 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
         $this->binary = $options['binary'] ?? $this->findBinary();
 
         if ($this->isSupported()) {
-            $this->pdf = new Pdf($this->binary);
+            // 在 Linux 环境下，如果需要使用 xvfb-run，则修改二进制路径
+            $effectiveBinary = $this->getEffectiveBinary();
+            $this->pdf = new Pdf($effectiveBinary);
             $this->configurePdf();
         }
     }
@@ -175,6 +177,81 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             if ($returnVar === 0 && !empty($output[0])) {
                 return $output[0];
             }
+        }
+
+        return null;
+    }
+
+    /**
+     * 获取有效的二进制文件路径
+     * 在 Linux 环境下，如果检测到需要 X11 但没有显示服务器，则使用 xvfb-run
+     *
+     * @return string 有效的二进制文件路径
+     */
+    private function getEffectiveBinary(): string
+    {
+        // Windows 环境直接返回原始路径
+        if (DIRECTORY_SEPARATOR === '\\') {
+            return $this->binary;
+        }
+
+        // Linux 环境检查是否需要 xvfb-run
+        if ($this->needsXvfb()) {
+            // 检查 xvfb-run 是否可用
+            $xvfbPath = $this->findXvfb();
+            if ($xvfbPath) {
+                // 使用 xvfb-run 包装 wkhtmltopdf
+                return "{$xvfbPath} -a -s \"-screen 0 1024x768x24\" {$this->binary}";
+            }
+        }
+
+        return $this->binary;
+    }
+
+    /**
+     * 检查是否需要使用 xvfb-run
+     *
+     * @return bool
+     */
+    private function needsXvfb(): bool
+    {
+        // 如果明确设置不使用 xvfb，则跳过
+        if (isset($this->options['disable_xvfb']) && $this->options['disable_xvfb']) {
+            return false;
+        }
+
+        // 检查是否有 DISPLAY 环境变量
+        if (!empty(getenv('DISPLAY'))) {
+            return false;
+        }
+
+        // 在无头环境下，通常需要 xvfb
+        return true;
+    }
+
+    /**
+     * 查找 xvfb-run 二进制文件
+     *
+     * @return string|null xvfb-run 路径，如果未找到则返回 null
+     */
+    private function findXvfb(): ?string
+    {
+        $paths = [
+            '/usr/bin/xvfb-run',
+            '/usr/local/bin/xvfb-run',
+            '/bin/xvfb-run',
+        ];
+
+        foreach ($paths as $path) {
+            if (file_exists($path) && is_executable($path)) {
+                return $path;
+            }
+        }
+
+        // 尝试使用 which 命令查找
+        $which = trim(shell_exec('which xvfb-run 2>/dev/null') ?? '');
+        if (!empty($which) && file_exists($which) && is_executable($which)) {
+            return $which;
         }
 
         return null;
