@@ -1,11 +1,19 @@
 <?php
 /**
  * AbstractPDFGenerator.php
- * 
+ *
  * PDF 生成器抽象类
  */
 
 namespace GAConvert\ExportPDF\module;
+
+// 加载系统配置
+require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
+
+// 加载 Logger 类
+require_once __DIR__ . '/../utils/Logger.php';
+
+use GAConvert\ExportPDF\utils\Logger;
 
 abstract class AbstractPDFGenerator implements PDFGeneratorInterface
 {
@@ -13,35 +21,35 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
      * @var array 配置选项
      */
     protected $options;
-    
+
     /**
      * @var string 模板路径
      */
     protected $templatePath;
-    
+
     /**
      * @var string CSS 路径
      */
     protected $cssPath;
-    
+
     /**
      * @var MarkdownParser Markdown 解析器
      */
     protected $markdownParser;
-    
+
     /**
      * @var string 最终输出路径
      */
     protected $finalOutputPath;
-    
+
     /**
      * @var string 路径验证消息
      */
     protected $pathValidationMessage;
-    
+
     /**
      * 构造函数
-     * 
+     *
      * @param array $options 配置选项
      */
     public function __construct(array $options = [])
@@ -53,52 +61,111 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             'title' => 'Markdown Document',
             'overwrite_existing' => false // 是否覆盖已存在的文件
         ], $options);
-        
+
         $basePath = dirname(dirname(dirname(__DIR__)));
         $this->templatePath = $options['templatePath'] ?? $basePath . '/assets/templates/default.html';
         $this->cssPath = $options['cssPath'] ?? $basePath . '/assets/css/github.css';
-        
+
         $this->markdownParser = new MarkdownParser();
     }
-    
+
     /**
      * 从 Markdown 生成 PDF
-     * 
+     *
      * @param array $data 包含 markdown, title, outputPath 的数组
      * @return bool|string 成功时返回 true 或 PDF 内容，失败时返回 false
      */
     public function generateFromMarkdown(array $data)
     {
+        $startTime = microtime(true);
+        $inputInfo = $data['inputFile'] ?? 'markdown content';
+        $outputPath = $data['outputPath'] ?? 'memory';
+        $generatorType = get_class($this);
+
+        // 记录转换开始
+        try {
+            Logger::conversionStarted($inputInfo, $outputPath, $generatorType);
+        } catch (\Exception $e) {
+            // 如果日志记录失败，不影响转换过程
+            error_log("Logger error: " . $e->getMessage());
+        }
+
         if (!isset($data['markdown'])) {
+            try {
+                Logger::fatal('Missing required parameter: markdown', $data);
+            } catch (\Exception $e) {
+                error_log("Logger error: " . $e->getMessage());
+            }
             return false;
         }
-        
-        // 验证输出路径
-        if (isset($data['outputPath'])) {
-            $validationResult = $this->validateOutputPath($data['outputPath']);
-            if (!$validationResult['success']) {
-                return false;
+
+        try {
+            // 验证输出路径
+            if (isset($data['outputPath'])) {
+                $validationResult = $this->validateOutputPath($data['outputPath']);
+                if (!$validationResult['success']) {
+                    Logger::conversionFailed('Output path validation failed: ' . $validationResult['message'], [
+                        'input' => $inputInfo,
+                        'output' => $data['outputPath']
+                    ]);
+                    return false;
+                }
+                // 更新为验证后的输出路径（可能已被重命名）
+                $data['outputPath'] = $validationResult['path'];
+                $this->finalOutputPath = $validationResult['path'];
+                $this->pathValidationMessage = $validationResult['message'];
+
+                // 如果路径被重命名，记录警告
+                if ($data['outputPath'] !== $outputPath) {
+                    Logger::warning('Output path was renamed: ' . $validationResult['message'], [
+                        'original' => $outputPath,
+                        'renamed' => $data['outputPath']
+                    ]);
+                }
             }
-            // 更新为验证后的输出路径（可能已被重命名）
-            $data['outputPath'] = $validationResult['path'];
-            $this->finalOutputPath = $validationResult['path'];
-            $this->pathValidationMessage = $validationResult['message'];
+
+            // 解析 Markdown 为 HTML
+            $result = $this->markdownParser->parse($data['markdown']);
+
+            // 生成 PDF
+            $pdfResult = $this->generatePDF([
+                'html' => $result['html'],
+                'title' => $result['title'],
+                'outputPath' => $data['outputPath'] ?? null
+            ]);
+
+            // 计算转换耗时
+            $duration = microtime(true) - $startTime;
+
+            if ($pdfResult !== false) {
+                Logger::conversionSucceeded($inputInfo, $data['outputPath'] ?? 'memory', $duration);
+            } else {
+                Logger::conversionFailed('PDF generation failed', [
+                    'input' => $inputInfo,
+                    'output' => $data['outputPath'] ?? 'memory',
+                    'duration' => $duration
+                ]);
+            }
+
+            return $pdfResult;
+
+        } catch (\Exception $e) {
+            $duration = microtime(true) - $startTime;
+            Logger::conversionFailed('Exception during conversion: ' . $e->getMessage(), [
+                'input' => $inputInfo,
+                'output' => $data['outputPath'] ?? 'memory',
+                'duration' => $duration,
+                'exception' => get_class($e),
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            return false;
         }
-        
-        // 解析 Markdown 为 HTML
-        $result = $this->markdownParser->parse($data['markdown']);
-        
-        // 生成 PDF
-        return $this->generatePDF([
-            'html' => $result['html'],
-            'title' => $result['title'],
-            'outputPath' => $data['outputPath'] ?? null
-        ]);
     }
-    
+
     /**
      * 验证输出路径
-     * 
+     *
      * @param string $outputPath 输出文件路径
      * @return array 验证结果 ['success' => bool, 'message' => string, 'path' => string]
      */
@@ -112,34 +179,34 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                 'path' => $outputPath
             ];
         }
-        
+
         // 使用FileUtils验证输出路径
         return FileUtils::validateOutputPath($outputPath);
     }
-    
+
     /**
      * 获取最终输出路径
-     * 
+     *
      * @return string|null 最终输出路径
      */
     public function getFinalOutputPath(): ?string
     {
         return $this->finalOutputPath ?? null;
     }
-    
+
     /**
      * 获取路径验证消息
-     * 
+     *
      * @return string|null 路径验证消息
      */
     public function getPathValidationMessage(): ?string
     {
         return $this->pathValidationMessage ?? null;
     }
-    
+
     /**
      * 准备 HTML 内容
-     * 
+     *
      * @param string $html HTML 内容
      * @param string $title 文档标题
      * @return string 完整的 HTML 文档
@@ -151,13 +218,13 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             throw new \RuntimeException("Template file not found: {$this->templatePath}");
         }
         $template = file_get_contents($this->templatePath);
-        
+
         // 读取 CSS
         if (!file_exists($this->cssPath)) {
             throw new \RuntimeException("CSS file not found: {$this->cssPath}");
         }
         $css = file_get_contents($this->cssPath);
-        
+
         // 替换模板中的占位符
         return str_replace(
             ['{{title}}', '{{content}}', '{{styles}}'],

@@ -5,16 +5,15 @@
  * 命令行入口文件
  */
 
-// 设置错误报告
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+// 加载系统配置
+require_once __DIR__ . '/../system/system.php';
 
 // 加载自动加载器
 $autoloadPaths = [
-    __DIR__ . '/../composer/ga/autoload.php',
-    __DIR__ . '/../vendor/autoload.php',
-    __DIR__ . '/../../vendor/autoload.php',
-    __DIR__ . '/../../../vendor/autoload.php',
+    GA_COMPOSER_DIR . 'autoload.php',
+    GA_PATH . 'vendor/autoload.php',
+    dirname(GA_PATH) . '/vendor/autoload.php',
+    dirname(dirname(GA_PATH)) . '/vendor/autoload.php',
 ];
 
 foreach ($autoloadPaths as $autoloadPath) {

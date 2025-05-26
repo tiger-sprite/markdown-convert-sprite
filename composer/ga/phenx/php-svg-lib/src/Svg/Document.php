@@ -31,7 +31,6 @@ use Svg\Tag\UseTag;
 class Document extends AbstractTag
 {
     protected $filename;
-    protected $_defs_depth = 0;
     public $inDefs = false;
 
     protected $x;
@@ -80,31 +79,6 @@ class Document extends AbstractTag
 
     public function __construct() {
 
-    }
-
-    /**
-     * Increase the nesting level for defs-like elements
-     *
-     * @return int
-     */
-    public function enterDefs () {
-        $this->_defs_depth++;
-        $this->inDefs = true;
-        return $this->_defs_depth;
-    }
-
-    /**
-     * Decrease the nesting level for defs-like elements
-     *
-     * @return int
-     */
-    public function exitDefs () {
-        $this->_defs_depth--;
-        if ($this->_defs_depth < 0) {
-            $this->_defs_depth = 0;
-        }
-        $this->inDefs = ($this->_defs_depth > 0 ? true : false);
-        return $this->_defs_depth;
     }
 
     /**
@@ -241,7 +215,6 @@ class Document extends AbstractTag
 
     public function render(SurfaceInterface $surface)
     {
-        $this->_defs_depth = 0;
         $this->inDefs = false;
         $this->surface = $surface;
 
@@ -285,7 +258,7 @@ class Document extends AbstractTag
 
         switch (strtolower($name)) {
             case 'defs':
-                $this->enterDefs();
+                $this->inDefs = true;
                 return;
 
             case 'svg':
@@ -355,7 +328,7 @@ class Document extends AbstractTag
                 break;
 
             case 'symbol':
-                $this->enterDefs();
+                $this->inDefs = true;
                 $tag = new Symbol($this, $name);
                 break;
     
@@ -408,11 +381,11 @@ class Document extends AbstractTag
         $tag = null;
         switch (strtolower($name)) {
             case 'defs':
-                $this->exitDefs();
+                $this->inDefs = false;
                 return;
 
             case 'symbol':
-                $this->exitDefs();
+                $this->inDefs = false;
                 $tag = array_pop($this->stack);
                 break;
     

@@ -7,7 +7,7 @@
         "cebe/markdown": "^1.2",
         "knplabs/knp-snappy": "^1.4",
         "dompdf/dompdf": "^2.0",
-        "tecnickcom/tcpdf": "^6.6"
+        "monolog/monolog": "^3.9"
     },
     "config": {
         "vendor-dir": "composer/ga"
@@ -20,7 +20,7 @@
     "authors": [
         {
             "name": "GA Convert",
-            "email": "info@gaconvert.com"
+            "email": "dev@ebf.hk"
         }
     ],
     "minimum-stability": "stable"

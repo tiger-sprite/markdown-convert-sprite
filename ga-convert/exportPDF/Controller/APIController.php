@@ -39,7 +39,7 @@ class APIController
 
                 case 'check_support':
                     return $this->handleCheckSupport($request);
-                    
+
                 case 'markdown_to_html':
                     return $this->handleMarkdownToHtml($request);
 
@@ -66,7 +66,7 @@ class APIController
 
         // 获取参数
         $markdown = $request['markdown'];
-        $generator = $request['generator'] ?? 'tcpdf'; // 默认使用 TCPDF
+        $generator = $request['generator'] ?? 'dompdf'; // 默认使用 DomPDF
         $options = $request['options'] ?? [];
         $download = isset($request['download']) ? (bool)$request['download'] : false;
         $outputPath = $request['output_path'] ?? null;
@@ -78,7 +78,8 @@ class APIController
             // 生成 PDF
             $result = $pdfGenerator->generateFromMarkdown([
                 'markdown' => $markdown,
-                'outputPath' => $outputPath
+                'outputPath' => $outputPath,
+                'inputFile' => 'API request'
             ]);
 
             if ($result === false) {
@@ -111,14 +112,14 @@ class APIController
     private function handleConvertFile(array $request): array
     {
         // 验证请求
-        if (!isset($request['file_path'])) {
-            return $this->error('Missing required parameter: file_path');
+        if (!isset($request['input_path'])) {
+            return $this->error('Missing required parameter: input_path');
         }
 
         // 获取参数
-        $filePath = $request['file_path'];
+        $filePath = $request['input_path'];
         $outputPath = $request['output_path'] ?? $this->getOutputPath($filePath);
-        $generator = $request['generator'] ?? 'tcpdf'; // 默认使用 TCPDF
+        $generator = $request['generator'] ?? 'dompdf';
         $options = $request['options'] ?? [];
 
         // 检查文件是否存在
@@ -136,7 +137,8 @@ class APIController
             // 生成 PDF
             $result = $pdfGenerator->generateFromMarkdown([
                 'markdown' => $markdown,
-                'outputPath' => $outputPath
+                'outputPath' => $outputPath,
+                'inputFile' => $filePath
             ]);
 
             if ($result === false) {
@@ -168,7 +170,7 @@ class APIController
         // 获取参数
         $inputDir = $request['input_dir'];
         $outputDir = $request['output_dir'] ?? $inputDir;
-        $generator = $request['generator'] ?? 'tcpdf'; // 默认使用 TCPDF
+        $generator = $request['generator'] ?? 'dompdf'; // 默认使用 DomPDF
         $options = $request['options'] ?? [];
 
         // 检查目录是否存在
@@ -208,7 +210,8 @@ class APIController
                     // 生成 PDF
                     $result = $pdfGenerator->generateFromMarkdown([
                         'markdown' => $markdown,
-                        'outputPath' => $outputPath
+                        'outputPath' => $outputPath,
+                        'inputFile' => $file
                     ]);
 
                     $results[] = [
@@ -242,10 +245,6 @@ class APIController
     private function handleCheckSupport(array $request): array
     {
         try {
-            // 检查 TCPDF 支持
-            $tcpdf = new \GAConvert\ExportPDF\module\TCPDFGenerator();
-            $tcpdfSupported = $tcpdf->isSupported();
-
             // 检查 wkhtmltopdf 支持
             $wkhtmltopdf = new \GAConvert\ExportPDF\module\WkhtmltopdfGenerator();
             $wkhtmltopdfSupported = $wkhtmltopdf->isSupported();
@@ -255,10 +254,9 @@ class APIController
             $dompdfSupported = $dompdf->isSupported();
 
             return $this->success([
-                'tcpdf' => $tcpdfSupported,
                 'wkhtmltopdf' => $wkhtmltopdfSupported,
                 'dompdf' => $dompdfSupported,
-                'recommended' => $tcpdfSupported ? 'tcpdf' : ($wkhtmltopdfSupported ? 'wkhtmltopdf' : ($dompdfSupported ? 'dompdf' : null))
+                'recommended' => $dompdfSupported ? 'dompdf' : ($wkhtmltopdfSupported ? 'wkhtmltopdf' : null)
             ]);
         } catch (\Exception $e) {
             return $this->error($e->getMessage());
@@ -294,7 +292,7 @@ class APIController
             // 解析Markdown
             $parser = new MarkdownParser();
             $result = $parser->parse($request['markdown']);
-            
+
             return $this->success($result);
         } catch (\Exception $e) {
             return $this->error($e->getMessage());

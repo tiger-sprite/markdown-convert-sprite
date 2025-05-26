@@ -4,9 +4,6 @@ namespace Plugins\Monolog;
 
 require_once dirname(dirname(dirname(__FILE__))) . '/system/system.php';
 
-use const Mailer\GA_COMPOSER_DIR;
-use const Mailer\GA_CACHE_DIR;
-
 // 引入必要的文件
 require_once GA_COMPOSER_DIR . 'autoload.php';
 

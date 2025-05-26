@@ -81,38 +81,29 @@ class CLIController
 
         $inputPath = $options['input'];
         $outputPath = $options['output'] ?? $this->getOutputPath($inputPath);
-        $generator = $options['generator'] ?? 'tcpdf'; // 默认使用 TCPDF
+        $generator = $options['generator'] ?? 'dompdf'; // 默认使用 DomPDF
         $format = $options['format'] ?? 'A4';
         $margin = $options['margin'] ?? 20;
         $orientation = $options['orientation'] ?? 'portrait';
-        $fontFolder = $options['font-folder'] ?? ''; // 添加字体目录参数支持
         $binary = $options['binary'] ?? ''; // wkhtmltopdf二进制文件路径
-        
-        // 简化模式选项 (对于非dompdf生成器)
-        $simplifiedMode = isset($options['simplified']) ? true : false;
-        
-        // 如果指定了--full-mode，但生成器是dompdf，警告用户
-        if (isset($options['full-mode']) && $generator === 'dompdf') {
-            $this->info("注意: Dompdf生成器不支持完整模式，将始终使用简化模式");
-        }
 
         // 检查输入文件是否存在
         if (!file_exists($inputPath)) {
             $this->error("Input file not found: {$inputPath}");
             return 1;
         }
-        
+
         // 验证输出路径
         $pathValidation = \GAConvert\ExportPDF\module\FileUtils::validateOutputPath($outputPath);
-        
+
         if (!$pathValidation['success']) {
             $this->error($pathValidation['message']);
             return 1;
         }
-        
+
         // 更新输出路径（可能已被重命名）
         $outputPath = $pathValidation['path'];
-        
+
         // 显示路径验证消息（如果文件被重命名）
         if ($outputPath != $options['output'] && isset($options['output'])) {
             $this->info($pathValidation['message']);
@@ -127,19 +118,13 @@ class CLIController
                 'format' => $format,
                 'margin' => $margin,
                 'orientation' => $orientation,
-                'fontFolder' => $fontFolder, // 传递字体目录参数
             ];
-            
+
             // 如果提供了wkhtmltopdf的二进制路径
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
             }
-            
-            // 对于非dompdf生成器设置简化模式
-            if ($generator !== 'dompdf' && $simplifiedMode) {
-                $generatorOptions['simplified_mode'] = true;
-            }
-            
+
             // 创建 PDF 生成器
             $pdfGenerator = PDFGeneratorFactory::create($generator, $generatorOptions);
 
@@ -148,14 +133,15 @@ class CLIController
 
             $result = $pdfGenerator->generateFromMarkdown([
                 'markdown' => $markdown,
-                'outputPath' => $outputPath
+                'outputPath' => $outputPath,
+                'inputFile' => $inputPath
             ]);
 
             if ($result === false) {
                 $this->error('Failed to generate PDF');
                 return 1;
             }
-            
+
             $this->success("PDF generated successfully: {$outputPath}");
             return 0;
         } catch (\Exception $e) {
@@ -182,20 +168,11 @@ class CLIController
 
         $inputDir = $options['input'];
         $outputDir = $options['output'] ?? $inputDir;
-        $generator = $options['generator'] ?? 'tcpdf'; // 默认使用 TCPDF
+        $generator = $options['generator'] ?? 'dompdf'; // 默认使用 DomPDF
         $format = $options['format'] ?? 'A4';
         $margin = $options['margin'] ?? 20;
         $orientation = $options['orientation'] ?? 'portrait';
-        $fontFolder = $options['font-folder'] ?? ''; // 添加字体目录参数支持
         $binary = $options['binary'] ?? ''; // wkhtmltopdf二进制文件路径
-        
-        // 简化模式选项 (对于非dompdf生成器)
-        $simplifiedMode = isset($options['simplified']) ? true : false;
-        
-        // 如果指定了--full-mode，但生成器是dompdf，警告用户
-        if (isset($options['full-mode']) && $generator === 'dompdf') {
-            $this->info("注意: Dompdf生成器不支持完整模式，将始终使用简化模式");
-        }
 
         // 检查输入目录是否存在
         if (!is_dir($inputDir)) {
@@ -223,19 +200,13 @@ class CLIController
                 'format' => $format,
                 'margin' => $margin,
                 'orientation' => $orientation,
-                'fontFolder' => $fontFolder, // 传递字体目录参数
             ];
-            
+
             // 如果提供了wkhtmltopdf的二进制路径
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
             }
-            
-            // 对于非dompdf生成器设置简化模式
-            if ($generator !== 'dompdf' && $simplifiedMode) {
-                $generatorOptions['simplified_mode'] = true;
-            }
-            
+
             // 创建 PDF 生成器
             $pdfGenerator = PDFGeneratorFactory::create($generator, $generatorOptions);
 
@@ -246,16 +217,16 @@ class CLIController
 
             foreach ($files as $file) {
                 $outputPath = $outputDir . '/' . basename($file, pathinfo($file, PATHINFO_EXTENSION)) . 'pdf';
-                
+
                 // 验证输出路径
                 $pathValidation = \GAConvert\ExportPDF\module\FileUtils::validateOutputPath($outputPath);
-                
+
                 if (!$pathValidation['success']) {
                     $this->error($pathValidation['message']);
                     $failCount++;
                     continue;
                 }
-                
+
                 // 更新输出路径（可能已被重命名）
                 $outputPath = $pathValidation['path'];
 
@@ -268,7 +239,8 @@ class CLIController
 
                     $result = $pdfGenerator->generateFromMarkdown([
                         'markdown' => $markdown,
-                        'outputPath' => $outputPath
+                        'outputPath' => $outputPath,
+                        'inputFile' => $file
                     ]);
 
                     if ($result === false) {
@@ -299,10 +271,6 @@ class CLIController
     private function handleCheckSupport(): int
     {
         try {
-            // 检查 TCPDF 支持
-            $tcpdf = new \GAConvert\ExportPDF\module\TCPDFGenerator();
-            $tcpdfSupported = $tcpdf->isSupported();
-
             // 检查 wkhtmltopdf 支持
             $wkhtmltopdf = new \GAConvert\ExportPDF\module\WkhtmltopdfGenerator();
             $wkhtmltopdfSupported = $wkhtmltopdf->isSupported();
@@ -312,16 +280,13 @@ class CLIController
             $dompdfSupported = $dompdf->isSupported();
 
             $this->info('PDF Generator Support:');
-            $this->info('- tcpdf: ' . ($tcpdfSupported ? 'Supported' : 'Not supported'));
             $this->info('- wkhtmltopdf: ' . ($wkhtmltopdfSupported ? 'Supported' : 'Not supported'));
             $this->info('- dompdf: ' . ($dompdfSupported ? 'Supported' : 'Not supported'));
 
-            if ($tcpdfSupported) {
-                $this->success('Recommended generator: tcpdf (best for Chinese support)');
+            if ($dompdfSupported) {
+                $this->success('Recommended generator: dompdf (stable and reliable)');
             } elseif ($wkhtmltopdfSupported) {
                 $this->success('Recommended generator: wkhtmltopdf');
-            } elseif ($dompdfSupported) {
-                $this->success('Recommended generator: dompdf');
             } else {
                 $this->error('No supported PDF generator found');
                 return 1;
@@ -354,23 +319,20 @@ class CLIController
         $this->info('Options:');
         $this->info('  --input         Input file or directory');
         $this->info('  --output        Output file or directory');
-        $this->info('  --generator     PDF generator (tcpdf, wkhtmltopdf, dompdf, auto)');
+        $this->info('  --generator     PDF generator (dompdf, wkhtmltopdf)');
         $this->info('  --format        Page format (A4, Letter, etc.)');
         $this->info('  --margin        Page margin in mm');
         $this->info('  --orientation   Page orientation (portrait, landscape)');
-        $this->info('  --font-folder   Custom font folder path (e.g. /assets/fonts/sourcehansans)');
         $this->info('  --binary        Path to wkhtmltopdf binary (only for wkhtmltopdf generator)');
         $this->info('  --overwrite     Overwrite existing files without renaming');
-        $this->info('  --simplified    Use simplified mode without font embedding (for non-dompdf generators)');
         $this->info('');
         $this->info('Notes:');
-        $this->info('  - Dompdf generator always uses simplified mode for better performance');
-        $this->info('  - TCPDF generator has the best Chinese font support');
+        $this->info('  - DomPDF is the default generator with good performance');
+        $this->info('  - wkhtmltopdf has better CSS and font support for complex documents');
         $this->info('');
         $this->info('Examples:');
         $this->info("  php {$script} convert --input=document.md --output=document.pdf");
-        $this->info("  php {$script} batch --input=./docs --output=./pdfs --generator=tcpdf");
-        $this->info("  php {$script} convert --input=demo.md --output=demo.pdf --font-folder=/assets/fonts/sourcehansans");
+        $this->info("  php {$script} batch --input=./docs --output=./pdfs");
         $this->info("  php {$script} convert --input=demo.md --output=demo.pdf --generator=dompdf");
         $this->info("  php {$script} convert --input=demo.md --output=demo.pdf --generator=wkhtmltopdf --binary=\"C:\\path\\to\\wkhtmltopdf.exe\"");
         $this->info("  php {$script} check-support");

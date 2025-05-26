@@ -59,10 +59,10 @@ composer install
 确保以下目录具有正确的写入权限：
 
 ```bash
-chmod -R 755 assets/fonts/cache
+chmod -R 755 cache/fonts
 ```
 
-> 重要：`fonts/cache` 目录必须对Web服务器用户具有写入权限，否则PDF生成过程可能会失败或性能下降。
+> 重要：`cache/fonts` 目录必须对Web服务器用户具有写入权限，否则PDF生成过程可能会失败或性能下降。
 
 4. **验证安装**
 
@@ -157,7 +157,7 @@ $options = [
     ],
     // 字体配置
     'fonts' => [
-        'default' => 'helvetica', 
+        'default' => 'helvetica',
         'chinese' => 'simhei',  // 使用内置的黑体字体
     ],
 ];
@@ -315,15 +315,13 @@ php php-bin/cli.php batch-convert [options] <input-dir> <output-dir>
 ExportPDF模块提供以下字体目录结构：
 
 ```
-/assets/fonts/         - 通用字体目录（可添加自定义字体）
-/assets/fonts/base/    - 基础字体目录（包含默认字体如simhei.ttf等）
-/assets/fonts/cache/   - 字体缓存目录（需要可写权限）
+/assets/fonts/         - 字体目录（包含字体文件如simhei.ttf等）
+/cache/fonts/          - 字体缓存目录（需要可写权限）
 ```
 
 这样设计是为了让您能够：
-- 使用 `/assets/fonts/base/` 目录中的默认字体
-- 在 `/assets/fonts/` 目录中添加自定义字体
-- `/assets/fonts/cache/` 目录存储处理过的字体缓存，提高性能
+- 在 `/assets/fonts/` 目录中存放字体文件
+- `/cache/fonts/` 目录存储处理过的字体缓存，提高性能
 
 > **重要提示**：`fonts/cache` 目录必须对Web服务器用户具有写入权限，否则PDF生成过程可能会失败或性能下降。
 
@@ -508,4 +506,4 @@ $options = [
 
 ### 许可证
 
-本项目采用MIT许可证授权。 
+本项目采用MIT许可证授权。
