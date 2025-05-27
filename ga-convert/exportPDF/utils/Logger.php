@@ -2,7 +2,47 @@
 /**
  * Logger.php
  *
- * 日志管理器工厂类，根据系统配置的调试级别创建合适的日志记录器
+ * ExportPDF模块日志管理器 - 统一的日志记录工具
+ *
+ * 功能概述：
+ * 提供ExportPDF模块专用的日志记录功能，基于Monolog库实现。
+ * 支持分级日志记录，根据系统配置的调试级别自动调整日志详细程度。
+ *
+ * 日志级别系统：
+ * - 级别1: 只记录致命错误和转换失败
+ * - 级别2: 记录警告信息 + 级别1内容
+ * - 级别3: 记录所有转换信息 + 级别1+2内容
+ *
+ * 特色功能：
+ * - 自动根据GA_DEBUG_LEVEL常量调整日志级别
+ * - 提供转换过程专用的日志方法
+ * - 单例模式确保日志记录器的一致性
+ * - 支持结构化日志记录（上下文信息）
+ *
+ * 日志文件：
+ * - 文件名: pdf-converter-YYYY-MM-DD.log
+ * - 位置: cache/目录
+ * - 保留: 30个历史文件
+ *
+ * 使用示例：
+ * ```php
+ * // 记录转换开始
+ * Logger::conversionStarted('input.md', 'output.pdf', 'DompdfGenerator');
+ *
+ * // 记录警告
+ * Logger::warning('Font cache not ready', ['font' => 'simhei']);
+ *
+ * // 记录转换成功
+ * Logger::conversionSucceeded('input.md', 'output.pdf', 1.23);
+ *
+ * // 记录致命错误
+ * Logger::fatal('PDF generation failed', ['error' => $exception->getMessage()]);
+ * ```
+ *
+ * @package GAConvert\ExportPDF\utils
+ * @author tiger
+ * @version 1.0.0
+ * @since 1.0.0
  */
 
 namespace GAConvert\ExportPDF\utils;

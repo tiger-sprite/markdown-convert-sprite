@@ -2,7 +2,53 @@
 /**
  * DompdfGenerator.php
  *
- * 使用 Dompdf 将 HTML 转换为 PDF（纯 PHP 实现）
+ * DOMPDF PDF生成器 - ExportPDF模块的核心组件
+ *
+ * 功能概述：
+ * - 使用DOMPDF库将HTML内容转换为PDF文档（纯PHP实现，无需外部依赖）
+ * - 支持中文字体自动检测、注册和缓存管理
+ * - 提供强化的字体预热机制，解决首次转换中文乱码问题
+ * - 支持复杂HTML结构和CSS样式渲染
+ * - 提供表格优化和HTML结构修复功能
+ *
+ * 字体支持特性：
+ * - 优先使用SimHei黑体（经过验证的稳定中文字体）
+ * - 自动从assets/fonts目录加载字体文件
+ * - 支持系统字体回退机制
+ * - 强化的字体缓存预热和验证机制
+ * - 字体子集化支持，控制PDF文件大小
+ *
+ * 核心解决方案：
+ * - 多层字体缓存预热：通过多次迭代渲染确保字体缓存完整
+ * - 内部缓存清理机制：清除DomPDF内部字体缓存避免状态不一致
+ * - Dompdf实例重建：确保使用最新的字体配置
+ * - 综合字体预加载：在实际转换前进行字体预热
+ *
+ * 使用示例：
+ * ```php
+ * // 基本使用
+ * $generator = new DompdfGenerator(['format' => 'A4', 'orientation' => 'portrait']);
+ * $success = $generator->convertFile('input.md', 'output.pdf');
+ *
+ * // 高级配置
+ * $options = [
+ *     'format' => 'A4',
+ *     'orientation' => 'landscape',
+ *     'margin' => [10, 10, 10, 10],
+ *     'font_dir' => '/custom/fonts/path'
+ * ];
+ * $generator = new DompdfGenerator($options);
+ * $result = $generator->generatePDF([
+ *     'html' => '<h1>测试文档</h1><p>中文内容测试</p>',
+ *     'title' => '测试PDF',
+ *     'outputPath' => 'output.pdf'
+ * ]);
+ * ```
+ *
+ * @package GAConvert\ExportPDF\module
+ * @author tiger
+ * @version 1.0.0
+ * @since 1.0.0
  */
 
 namespace GAConvert\ExportPDF\module;
@@ -15,28 +61,66 @@ use GAConvert\ExportPDF\utils\Logger;
 class DompdfGenerator extends AbstractPDFGenerator
 {
     /**
-     * @var \Dompdf\Dompdf Dompdf 实例
+     * @var \Dompdf\Dompdf Dompdf核心实例
+     *
+     * 用于执行HTML到PDF的转换操作。
+     * 该实例在初始化时会配置字体目录、缓存设置等关键参数。
      */
     private $dompdf;
 
     /**
-     * @var \Dompdf\Options Dompdf 选项
+     * @var \Dompdf\Options Dompdf配置选项对象
+     *
+     * 包含所有DOMPDF的配置参数，如：
+     * - 字体目录和缓存设置
+     * - HTML5解析器启用状态
+     * - 字体子集化配置
+     * - 安全相关设置（PHP代码执行、远程资源访问等）
      */
     private $dompdfOptions;
 
     /**
-     * @var string 使用的中文字体
+     * @var string|null 当前使用的中文字体名称
+     *
+     * 存储成功注册并验证的中文字体名称（如'simhei'）。
+     * 该字体会用于所有中文内容的渲染。
+     * null表示尚未检测到可用的中文字体。
      */
     private $usedChineseFont = null;
 
     /**
-     * 构造函数
+     * 构造函数 - 初始化DOMPDF生成器
      *
-     * @param array $options 配置选项
+     * 创建DompdfGenerator实例并进行必要的初始化配置。
+     * 会自动检测和注册中文字体，建立字体缓存机制。
+     *
+     * @param array $options 配置选项数组，支持以下参数：
+     *   - format: 页面格式 (默认: 'A4')
+     *   - orientation: 页面方向 (默认: 'portrait', 可选: 'landscape')
+     *   - margin: 页边距 [top, right, bottom, left] (默认: [10, 10, 10, 10])
+     *   - font_dir: 自定义字体目录路径 (默认: cache/fonts)
+     *   - dompdf_options: DOMPDF特定选项数组
+     *   - simplified_mode: 简化模式 (强制启用，避免字体嵌入问题)
+     *
+     * @throws \Exception 当DOMPDF库不可用时抛出异常
+     *
+     * @example
+     * ```php
+     * // 基本使用
+     * $generator = new DompdfGenerator();
+     *
+     * // 自定义配置
+     * $generator = new DompdfGenerator([
+     *     'format' => 'A4',
+     *     'orientation' => 'landscape',
+     *     'margin' => [15, 15, 15, 15],
+     *     'font_dir' => '/custom/fonts/path'
+     * ]);
+     * ```
      */
     public function __construct(array $options = [])
     {
-        // 对于Dompdf生成器，始终启用简化模式，放弃嵌入字体功能
+        // 对于Dompdf生成器，始终启用简化模式，避免字体嵌入相关问题
         $options['simplified_mode'] = true;
 
         parent::__construct($options);
@@ -48,10 +132,46 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 从 HTML 生成 PDF
+     * 从HTML生成PDF - 核心转换方法
      *
-     * @param array $data 包含 html, title, outputPath 的数组
-     * @return bool|string 成功时返回 true 或 PDF 内容，失败时返回 false
+     * 这是DompdfGenerator的核心方法，负责将HTML内容转换为PDF文档。
+     * 包含完整的字体预处理、HTML优化和PDF生成流程。
+     *
+     * 处理流程：
+     * 1. 验证输入参数和环境支持
+     * 2. 设置执行时间限制（5分钟）
+     * 3. 预处理HTML（表格优化、CSS修复）
+     * 4. 添加中文字体样式和编码声明
+     * 5. 执行字体预加载（解决首次转换乱码问题）
+     * 6. 加载HTML到DOMPDF并设置页面参数
+     * 7. 渲染PDF并输出到文件或返回内容
+     *
+     * @param array $data 转换参数数组，包含以下字段：
+     *   - html (string, 必需): 要转换的HTML内容
+     *   - title (string, 可选): PDF文档标题
+     *   - outputPath (string, 可选): 输出文件路径，如果不提供则返回PDF内容
+     *
+     * @return bool|string 转换结果：
+     *   - 当提供outputPath时：成功返回true，失败返回false
+     *   - 当不提供outputPath时：成功返回PDF二进制内容，失败返回false
+     *
+     * @throws \RuntimeException 当无法创建输出目录或写入文件时抛出异常
+     *
+     * @example
+     * ```php
+     * // 保存到文件
+     * $result = $generator->generatePDF([
+     *     'html' => '<h1>测试文档</h1><p>中文内容</p>',
+     *     'title' => '测试PDF',
+     *     'outputPath' => 'output.pdf'
+     * ]);
+     *
+     * // 获取PDF内容
+     * $pdfContent = $generator->generatePDF([
+     *     'html' => '<h1>测试文档</h1><p>中文内容</p>',
+     *     'title' => '测试PDF'
+     * ]);
+     * ```
      */
     public function generatePDF(array $data)
     {
@@ -1144,14 +1264,9 @@ class DompdfGenerator extends AbstractPDFGenerator
         }
         $fontDir = $this->fixPath($fontDir);
 
-        // 设置字体优先顺序
+        // 设置字体优先顺序 - 只保留经过验证的SimHei黑体
         $priorityFonts = [
-            'simhei.ttf' => 'simhei',
-            'msyh.ttf' => 'msyh',
-            'SourceHanSansCN-Regular.otf' => 'sourcehansans',
-            'simsun.ttc' => 'simsun',
-            'simkai.ttf' => 'simkai',
-            'PingFang Regular.ttf' => 'PingFang'
+            'simhei.ttf' => 'simhei'  // 使用经过验证的黑体字体
         ];
 
         // 从 assets/fonts 读取静态字体文件，生成的文件保存到 cache/fonts
@@ -1210,15 +1325,9 @@ class DompdfGenerator extends AbstractPDFGenerator
             DIRECTORY_SEPARATOR . 'Library' . DIRECTORY_SEPARATOR . 'Fonts'
         ];
 
+        // 只查找SimHei黑体字体
         $chineseFonts = [
-            'msyh.ttf' => 'msyh', // 微软雅黑
-            'simhei.ttf' => 'simhei', // 黑体
-            'simsun.ttc' => 'simsun', // 宋体
-            'simkai.ttf' => 'simkai', // 楷体
-            'STHeiti-Light.ttc' => 'stheiti', // 苹果黑体
-            'STSong.ttf' => 'stsong', // 苹果宋体
-            'NotoSansCJKsc-Regular.otf' => 'notosans', // Noto Sans CJK
-            'SourceHanSansCN-Regular.otf' => 'sourcehansans' // Source Han Sans
+            'simhei.ttf' => 'simhei' // 黑体
         ];
 
         foreach ($systemFontDirs as $systemFontDir) {

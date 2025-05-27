@@ -2,13 +2,65 @@
 /**
  * CLIController.php
  *
- * 命令行控制器，处理命令行请求
+ * ExportPDF命令行控制器 - 处理命令行界面的PDF转换请求
+ *
+ * 功能概述：
+ * 提供完整的命令行界面，支持单文件转换、批量转换、环境检查等功能。
+ * 是ExportPDF模块的主要命令行入口点。
+ *
+ * 支持的命令：
+ * - convert: 单文件Markdown到PDF转换
+ * - batch: 批量转换目录中的Markdown文件
+ * - check-support: 检查PDF生成器环境支持
+ * - help: 显示帮助信息
+ *
+ * 支持的选项：
+ * - --input: 输入文件或目录路径
+ * - --output: 输出文件或目录路径
+ * - --generator: PDF生成器类型 (dompdf, wkhtmltopdf, auto)
+ * - --format: 页面格式 (A4, Letter等)
+ * - --margin: 页边距设置
+ * - --orientation: 页面方向 (portrait, landscape)
+ * - --binary: wkhtmltopdf二进制文件路径
+ * - --overwrite: 覆盖现有文件
+ *
+ * 特色功能：
+ * - 智能输出路径验证和重命名
+ * - 彩色终端输出（成功/错误/信息）
+ * - 详细的进度反馈和错误报告
+ * - 批量转换的统计信息
+ * - 环境兼容性检查
+ *
+ * 使用示例：
+ * ```bash
+ * # 单文件转换
+ * php cli.php convert --input=document.md --output=document.pdf
+ *
+ * # 批量转换
+ * php cli.php batch --input=./docs --output=./pdfs
+ *
+ * # 指定生成器
+ * php cli.php convert --input=demo.md --generator=dompdf
+ *
+ * # 检查环境支持
+ * php cli.php check-support
+ * ```
+ *
+ * @package GAConvert\ExportPDF\Controller
+ * @author tiger
+ * @version 1.0.0
+ * @since 1.0.0
  */
 
 namespace GAConvert\ExportPDF\Controller;
 
 use GAConvert\ExportPDF\module\PDFGeneratorFactory;
 
+/**
+ * 命令行控制器类
+ *
+ * 处理所有命令行相关的PDF转换请求，提供用户友好的命令行界面。
+ */
 class CLIController
 {
     /**
