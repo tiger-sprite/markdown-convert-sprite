@@ -85,6 +85,9 @@ class DompdfGenerator extends AbstractPDFGenerator
             // 使用简化版的字体样式（不嵌入字体）
             $html = $this->addSimplifiedChineseFontStyles($html);
 
+            // 如果是首次使用字体，进行字体预加载
+            $this->ensureFontPreloaded($html);
+
             // 加载 HTML，确保正确的编码
             $this->dompdf->loadHtml($html, 'UTF-8');
 
@@ -250,9 +253,14 @@ class DompdfGenerator extends AbstractPDFGenerator
 
             // 启用UTF-8支持
             $this->dompdfOptions->set('defaultMediaType', 'screen');
+            // 重新启用字体子集化以减小PDF文件大小
             $this->dompdfOptions->set('isFontSubsettingEnabled', true);
             $this->dompdfOptions->set('tempDir', sys_get_temp_dir());
             $this->dompdfOptions->set('chroot', '');
+
+            // 设置字体缓存相关选项
+            $this->dompdfOptions->set('fontHeightRatio', 1.1);
+            $this->dompdfOptions->set('isJavascriptEnabled', false);
 
             // 尝试增加内存限制到512M (可能会受到服务器配置限制)
             ini_set('memory_limit', '512M');
@@ -275,8 +283,8 @@ class DompdfGenerator extends AbstractPDFGenerator
             // 创建 Dompdf 实例
             $this->dompdf = new \Dompdf\Dompdf($this->dompdfOptions);
 
-            // 注册字体
-            $this->registerFonts();
+            // 注册字体并确保缓存建立
+            $this->ensureFontCacheReady();
 
             // 设置默认字体，优先使用成功注册的中文字体
             if ($this->usedChineseFont) {
@@ -677,6 +685,454 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
+     * 确保字体缓存已准备就绪
+     * 在转换前检查并建立字体缓存，避免初次使用时的中文乱码问题
+     */
+    private function ensureFontCacheReady(): void
+    {
+        $fontDir = $this->dompdfOptions->getFontDir();
+        if (is_array($fontDir)) {
+            $fontDir = $fontDir[0];
+        }
+        $fontDir = $this->fixPath($fontDir);
+
+        // 检查是否已有字体缓存
+        if ($this->isFontCacheReady($fontDir)) {
+            Logger::info("Font cache already exists, loading existing fonts");
+            $this->loadExistingFonts();
+            return;
+        }
+
+        Logger::info("Font cache not ready, initializing fonts...");
+
+        // 注册字体并建立缓存
+        $this->registerFonts();
+
+        // 如果成功注册了字体，进行预热处理
+        if ($this->usedChineseFont) {
+            $this->warmupFontCache();
+        }
+    }
+
+    /**
+     * 检查字体缓存是否已准备就绪
+     */
+    private function isFontCacheReady(string $fontDir): bool
+    {
+        // 检查关键文件是否存在
+        $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
+
+        if (!file_exists($installedFontsFile)) {
+            Logger::info("installed-fonts.json not found, cache not ready");
+            return false;
+        }
+
+        // 检查 installed-fonts.json 内容
+        $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
+        if (!isset($installedFonts['simhei'])) {
+            Logger::info("simhei font not found in installed-fonts.json, cache not ready");
+            return false;
+        }
+
+        // 检查是否有中文字体的所有必要缓存文件
+        $requiredFiles = [
+            'simhei_normal_*.ufm',
+            'simhei_normal_*.ttf',
+            'simhei_normal_*.ufm.json'
+        ];
+
+        foreach ($requiredFiles as $pattern) {
+            $fullPattern = $fontDir . DIRECTORY_SEPARATOR . $pattern;
+            $files = glob($fullPattern);
+            if (empty($files)) {
+                Logger::info("Required font cache file not found: {$pattern}");
+                return false;
+            }
+        }
+
+        Logger::info("Font cache is ready");
+        return true;
+    }
+
+    /**
+     * 加载现有的字体配置
+     */
+    private function loadExistingFonts(): void
+    {
+        $fontDir = $this->dompdfOptions->getFontDir();
+        if (is_array($fontDir)) {
+            $fontDir = $fontDir[0];
+        }
+        $fontDir = $this->fixPath($fontDir);
+
+        // 检查已安装的字体
+        $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
+        if (file_exists($installedFontsFile)) {
+            $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
+            if (isset($installedFonts['simhei'])) {
+                $this->usedChineseFont = 'simhei';
+                Logger::info("Loaded existing Chinese font: simhei");
+            }
+        }
+    }
+
+    /**
+     * 预热字体缓存
+     * 通过多次渲染包含各种中文字符的测试文档来确保字体缓存完全建立
+     */
+    private function warmupFontCache(): void
+    {
+        try {
+            Logger::info("Warming up font cache with comprehensive Chinese characters...");
+
+            $fontDir = $this->dompdfOptions->getFontDir();
+            if (is_array($fontDir)) {
+                $fontDir = $fontDir[0];
+            }
+
+            // 创建包含更全面中文字符的测试HTML，确保字体度量文件完整生成
+            $testHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8">
+                <style>
+                    body { font-family: ' . $this->usedChineseFont . ', serif; }
+                    .test { font-size: 12pt; line-height: 1.5; }
+                </style>
+                </head><body>
+                <div class="test">
+                    <h1>测试标题 ExportPDF 模块使用手册</h1>
+                    <p>常用汉字：中华人民共和国北京上海广州深圳天津重庆成都西安南京杭州苏州武汉长沙</p>
+                    <p>标点符号：，。！？；：""（）【】《》〈〉「」</p>
+                    <p>数字混合：2024年5月27日下午3点30分第1章第2节</p>
+                    <p>特殊字符：￥€$¥%&*@#★☆○●◎◇◆□■△▲▽▼</p>
+                    <p>英文混合：Hello World API PDF HTML CSS JavaScript PHP</p>
+                    <p>技术词汇：编程开发测试部署运维监控日志配置优化性能</p>
+                    <p>业务词汇：用户客户订单支付商品服务管理系统平台</p>
+                </div>
+                </body></html>';
+
+            // 多次渲染以确保字体缓存完全建立
+            for ($i = 0; $i < 5; $i++) {
+                Logger::info("Font cache warmup iteration " . ($i + 1));
+
+                // 创建新的 Dompdf 实例进行预热
+                $tempDompdf = new \Dompdf\Dompdf($this->dompdfOptions);
+                $tempDompdf->loadHtml($testHtml);
+                $tempDompdf->setPaper('A4', 'portrait');
+                $tempDompdf->render();
+
+                // 强制保存字体缓存
+                $this->forceFontCacheSave($tempDompdf);
+
+                // 等待字体缓存文件写入
+                usleep(300000); // 0.3秒
+
+                // 验证字体缓存文件是否已生成
+                if ($this->validateFontCacheFiles($fontDir)) {
+                    Logger::info("Font cache files validated successfully after iteration " . ($i + 1));
+
+                    // 额外进行一次验证渲染
+                    $verifyDompdf = new \Dompdf\Dompdf($this->dompdfOptions);
+                    $verifyDompdf->loadHtml($testHtml);
+                    $verifyDompdf->setPaper('A4', 'portrait');
+                    $verifyDompdf->render();
+
+                    Logger::info("Font cache verification render completed");
+                    break;
+                }
+            }
+
+            // 最终验证
+            if (!$this->validateFontCacheFiles($fontDir)) {
+                Logger::warning("Font cache files validation failed after warmup");
+            } else {
+                Logger::info("Font cache warmup completed successfully");
+            }
+
+        } catch (\Exception $e) {
+            Logger::warning("Font cache warmup failed, but continuing", [
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * 强制保存字体缓存
+     */
+    private function forceFontCacheSave(\Dompdf\Dompdf $dompdf): void
+    {
+        try {
+            // 获取字体度量对象
+            $fontMetrics = $dompdf->getFontMetrics();
+
+            // 强制保存字体家族缓存
+            $fontMetrics->saveFontFamilies();
+
+            // 强制清除内部字体缓存，确保下次使用时重新加载
+            $this->clearInternalFontCache($dompdf);
+
+            Logger::info("Font cache forcibly saved and internal cache cleared");
+
+        } catch (\Exception $e) {
+            Logger::warning("Failed to force save font cache", [
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * 清除DomPDF内部字体缓存
+     */
+    private function clearInternalFontCache(\Dompdf\Dompdf $dompdf): void
+    {
+        try {
+            // 获取Canvas对象
+            $canvas = $dompdf->getCanvas();
+
+            // 如果是CPDF canvas，清除其字体缓存
+            if (method_exists($canvas, 'get_cpdf')) {
+                $cpdf = $canvas->get_cpdf();
+                if (is_object($cpdf) && property_exists($cpdf, 'fonts')) {
+                    $cpdf->fonts = [];
+                    Logger::info("CPDF internal font cache cleared");
+                }
+            }
+
+            // 强制重新加载字体度量
+            $fontMetrics = $dompdf->getFontMetrics();
+            $fontMetrics->loadFontFamilies();
+
+            Logger::info("Internal font cache cleared and font families reloaded");
+
+        } catch (\Exception $e) {
+            Logger::warning("Failed to clear internal font cache", [
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * 验证字体缓存文件是否完整
+     */
+    private function validateFontCacheFiles(string $fontDir): bool
+    {
+        try {
+            // 检查必要的字体缓存文件
+            $requiredPatterns = [
+                'simhei_normal_*.ufm',
+                'simhei_normal_*.ufm.json'
+            ];
+
+            foreach ($requiredPatterns as $pattern) {
+                $files = glob($fontDir . DIRECTORY_SEPARATOR . $pattern);
+                if (empty($files)) {
+                    Logger::info("Missing font cache file: {$pattern}");
+                    return false;
+                }
+
+                // 检查文件是否为空
+                foreach ($files as $file) {
+                    if (filesize($file) < 100) { // 字体缓存文件应该有一定大小
+                        Logger::info("Font cache file too small: {$file}");
+                        return false;
+                    }
+                }
+            }
+
+            // 检查 installed-fonts.json 文件
+            $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
+            if (!file_exists($installedFontsFile)) {
+                Logger::info("installed-fonts.json not found");
+                return false;
+            }
+
+            $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
+            if (!isset($installedFonts['simhei'])) {
+                Logger::info("simhei not found in installed-fonts.json");
+                return false;
+            }
+
+            return true;
+
+        } catch (\Exception $e) {
+            Logger::warning("Font cache validation failed", ['error' => $e->getMessage()]);
+            return false;
+        }
+    }
+
+    /**
+     * 等待字体缓存文件生成
+     */
+    private function waitForFontCacheGeneration(string $fontFamily, string $fontDir): void
+    {
+        $maxWaitTime = 5; // 最大等待5秒
+        $checkInterval = 0.1; // 每0.1秒检查一次
+        $waited = 0;
+
+        Logger::info("Waiting for font cache generation for {$fontFamily}...");
+
+        while ($waited < $maxWaitTime) {
+            // 检查字体缓存文件是否已生成
+            $patterns = [
+                $fontFamily . '_normal_*.ufm',
+                $fontFamily . '_normal_*.ufm.json'
+            ];
+
+            $allFilesExist = true;
+            foreach ($patterns as $pattern) {
+                $files = glob($fontDir . DIRECTORY_SEPARATOR . $pattern);
+                if (empty($files)) {
+                    $allFilesExist = false;
+                    break;
+                }
+
+                // 检查文件大小
+                foreach ($files as $file) {
+                    if (filesize($file) < 50) {
+                        $allFilesExist = false;
+                        break 2;
+                    }
+                }
+            }
+
+            // 同时检查 installed-fonts.json 文件
+            $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
+            if (!file_exists($installedFontsFile)) {
+                $allFilesExist = false;
+            } else {
+                $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
+                if (!isset($installedFonts[$fontFamily])) {
+                    $allFilesExist = false;
+                }
+            }
+
+            if ($allFilesExist) {
+                Logger::info("Font cache files generated successfully for {$fontFamily} after {$waited}s");
+                return;
+            }
+
+            usleep($checkInterval * 1000000); // 转换为微秒
+            $waited += $checkInterval;
+        }
+
+        Logger::warning("Font cache generation timeout for {$fontFamily} after {$maxWaitTime}s");
+    }
+
+    /**
+     * 确保字体预加载
+     * 在实际转换前进行字体预加载，避免首次使用时的乱码问题
+     */
+    private function ensureFontPreloaded(string $html): void
+    {
+        if (!$this->usedChineseFont) {
+            return; // 没有中文字体，跳过
+        }
+
+        try {
+            Logger::info("Performing comprehensive font preload...");
+
+            // 强制重新创建 Dompdf 实例，确保使用最新的字体缓存
+            $this->recreateDompdfInstance();
+
+            // 创建一个包含实际内容样本的预加载HTML
+            $preloadHtml = $this->createPreloadHtml($html);
+
+            // 使用当前的 Dompdf 实例进行预加载（而不是临时实例）
+            $this->dompdf->loadHtml($preloadHtml, 'UTF-8');
+            $this->dompdf->setPaper($this->options['format'], $this->options['orientation']);
+
+            // 渲染但不输出，只是为了触发字体度量计算
+            $this->dompdf->render();
+
+            // 重新创建 Dompdf 实例用于实际转换
+            $this->recreateDompdfInstance();
+
+            Logger::info("Font preload completed successfully");
+
+        } catch (\Exception $e) {
+            Logger::warning("Font preload failed, but continuing", [
+                'error' => $e->getMessage()
+            ]);
+            // 如果预加载失败，确保重新创建实例
+            $this->recreateDompdfInstance();
+        }
+    }
+
+    /**
+     * 重新创建 Dompdf 实例
+     * 确保使用最新的字体缓存和配置
+     */
+    private function recreateDompdfInstance(): void
+    {
+        try {
+            // 保存当前使用的字体
+            $currentFont = $this->usedChineseFont;
+
+            // 重新创建 Dompdf 实例
+            $this->dompdf = new \Dompdf\Dompdf($this->dompdfOptions);
+
+            // 恢复字体设置
+            $this->usedChineseFont = $currentFont;
+
+            Logger::info("Dompdf instance recreated successfully");
+
+        } catch (\Exception $e) {
+            Logger::warning("Failed to recreate Dompdf instance", [
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * 创建用于字体预加载的HTML
+     */
+    private function createPreloadHtml(string $originalHtml): string
+    {
+        // 提取原始HTML中的中文字符样本
+        $chineseChars = $this->extractChineseCharacters($originalHtml);
+
+        // 创建包含这些字符的简化HTML
+        $preloadHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8">
+            <style>
+                body { font-family: ' . $this->usedChineseFont . ', serif; font-size: 12pt; }
+            </style>
+            </head><body>
+            <div>
+                <h1>字体预加载测试</h1>
+                <p>中文字符样本：' . $chineseChars . '</p>
+                <p>常用标点：，。！？；：""（）【】</p>
+                <p>数字混合：2024年5月27日</p>
+            </div>
+            </body></html>';
+
+        return $preloadHtml;
+    }
+
+    /**
+     * 从HTML中提取中文字符
+     */
+    private function extractChineseCharacters(string $html): string
+    {
+        // 移除HTML标签
+        $text = strip_tags($html);
+
+        // 提取中文字符
+        preg_match_all('/[\x{4e00}-\x{9fff}]+/u', $text, $matches);
+
+        $chineseChars = implode('', $matches[0]);
+
+        // 限制长度，避免预加载HTML过大
+        if (mb_strlen($chineseChars) > 200) {
+            $chineseChars = mb_substr($chineseChars, 0, 200);
+        }
+
+        // 如果没有提取到中文字符，使用默认样本
+        if (empty($chineseChars)) {
+            $chineseChars = '中华人民共和国北京上海广州深圳天津重庆成都西安南京杭州';
+        }
+
+        return $chineseChars;
+    }
+
+    /**
      * 注册字体
      */
     private function registerFonts(): void
@@ -823,6 +1279,20 @@ class DompdfGenerator extends AbstractPDFGenerator
                 foreach ($styles as $style) {
                     // 注册字体，DOMPDF 会自动在 fontDir 中生成处理后的文件
                     $fontMetrics->registerFont($style, $fontPath);
+                }
+
+                // 等待字体缓存文件生成
+                $this->waitForFontCacheGeneration($fontFamily, $fontDir);
+
+                // 强制加载字体，确保字体度量信息立即可用
+                try {
+                    $fontMetrics->getFont($fontFamily, 'normal');
+                    Logger::info("Font loaded and verified", ['font_family' => $fontFamily]);
+                } catch (\Exception $e) {
+                    Logger::warning("Font registered but failed to load", [
+                        'font_family' => $fontFamily,
+                        'error' => $e->getMessage()
+                    ]);
                 }
 
                 return true;
