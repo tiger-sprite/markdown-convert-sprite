@@ -1,4 +1,5 @@
 <?php
+
 /**
  * WkhtmltopdfGenerator.php
  *
@@ -301,6 +302,12 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
         $this->pdf->setOption('print-media-type', true);
         $this->pdf->setOption('enable-local-file-access', true);
         $this->pdf->setOption('disable-smart-shrinking', true);
+
+        // 图片质量设置（减小PDF体积）
+        // image-quality: 0-100，默认94，降低可减小文件大小
+        $this->pdf->setOption('image-quality', $this->options['image_quality'] ?? 85);
+        // image-dpi: 图片DPI，默认600，降低可减小文件大小
+        $this->pdf->setOption('image-dpi', $this->options['image_dpi'] ?? 300);
 
         // 设置自定义选项
         if (isset($this->options['pdf_options']) && is_array($this->options['pdf_options'])) {

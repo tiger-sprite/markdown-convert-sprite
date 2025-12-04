@@ -1,4 +1,5 @@
 <?php
+
 /**
  * AbstractPDFGenerator.php
  *
@@ -127,6 +128,11 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             // 解析 Markdown 为 HTML
             $result = $this->markdownParser->parse($data['markdown']);
 
+            // 如果提供了输入文件路径，转换HTML中的相对图片路径为绝对路径
+            if (isset($data['inputFile']) && file_exists($data['inputFile'])) {
+                $result['html'] = $this->convertRelativeImagePaths($result['html'], $data['inputFile']);
+            }
+
             // 生成 PDF
             $pdfResult = $this->generatePDF([
                 'html' => $result['html'],
@@ -148,7 +154,6 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             }
 
             return $pdfResult;
-
         } catch (\Exception $e) {
             $duration = microtime(true) - $startTime;
             Logger::conversionFailed('Exception during conversion: ' . $e->getMessage(), [
@@ -231,5 +236,69 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             [$title, $html, $css],
             $template
         );
+    }
+
+    /**
+     * 将HTML中的相对图片路径转换为绝对路径
+     *
+     * @param string $html HTML内容
+     * @param string $markdownFilePath Markdown文件的路径
+     * @return string 转换后的HTML
+     */
+    protected function convertRelativeImagePaths(string $html, string $markdownFilePath): string
+    {
+        // 获取Markdown文件所在目录
+        $baseDir = dirname(realpath($markdownFilePath));
+
+        // 使用正则表达式匹配所有img标签的src属性
+        $html = preg_replace_callback(
+            '/<img\s+([^>]*\s+)?src=["\']([^"\']+)["\']([^>]*)>/i',
+            function ($matches) use ($baseDir) {
+                $beforeSrc = $matches[1] ?? '';
+                $srcPath = $matches[2];
+                $afterSrc = $matches[3] ?? '';
+
+                // 检查是否是相对路径（不是http://、https://、data:、file://开头）
+                if (!preg_match('/^(https?:\/\/|data:|file:\/\/)/i', $srcPath)) {
+                    // 检查是否是绝对路径
+                    $isAbsolute = false;
+                    if (DIRECTORY_SEPARATOR === '\\') {
+                        // Windows: 检查是否以驱动器字母开头或UNC路径
+                        $isAbsolute = preg_match('/^[A-Z]:/i', $srcPath) || substr($srcPath, 0, 2) === '\\\\';
+                    } else {
+                        // Unix/Linux: 检查是否以/开头
+                        $isAbsolute = substr($srcPath, 0, 1) === '/';
+                    }
+
+                    // 如果是相对路径，转换为绝对路径
+                    if (!$isAbsolute) {
+                        // 组合基础目录和相对路径
+                        $absolutePath = $baseDir . DIRECTORY_SEPARATOR . $srcPath;
+                        // 规范化路径（解析..和.）
+                        $absolutePath = realpath($absolutePath);
+
+                        if ($absolutePath && file_exists($absolutePath)) {
+                            // 转换为file://协议的URL格式
+                            $srcPath = 'file:///' . str_replace('\\', '/', $absolutePath);
+
+                            Logger::info("Converted image path", [
+                                'original' => $matches[2],
+                                'absolute' => $srcPath
+                            ]);
+                        } else {
+                            Logger::warning("Image file not found", [
+                                'path' => $matches[2],
+                                'resolved' => $baseDir . DIRECTORY_SEPARATOR . $matches[2]
+                            ]);
+                        }
+                    }
+                }
+
+                return '<img ' . $beforeSrc . 'src="' . $srcPath . '"' . $afterSrc . '>';
+            },
+            $html
+        );
+
+        return $html;
     }
 }

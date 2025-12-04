@@ -1,4 +1,5 @@
 <?php
+
 /**
  * CLIController.php
  *
@@ -175,6 +176,16 @@ class CLIController
             // 如果提供了wkhtmltopdf的二进制路径
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
+            }
+
+            // 图片质量设置（仅wkhtmltopdf）
+            if ($generator === 'wkhtmltopdf') {
+                if (isset($options['image-quality'])) {
+                    $generatorOptions['image_quality'] = (int)$options['image-quality'];
+                }
+                if (isset($options['image-dpi'])) {
+                    $generatorOptions['image_dpi'] = (int)$options['image-dpi'];
+                }
             }
 
             // 创建 PDF 生成器
