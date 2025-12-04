@@ -60,8 +60,6 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             'orientation' => 'portrait',
             'margin' => 20,
             'title' => 'Markdown Document',
-            // 默认覆盖已存在的文件，避免频繁生成 (1).pdf、(2).pdf 等
-            'overwrite_existing' => true
         ], $options);
 
         $basePath = dirname(dirname(dirname(__DIR__)));
@@ -177,16 +175,8 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
      */
     protected function validateOutputPath(string $outputPath): array
     {
-        // 检查是否需要覆盖已存在的文件
-        if ($this->options['overwrite_existing'] && file_exists($outputPath)) {
-            return [
-                'success' => true,
-                'message' => "将覆盖已存在的文件",
-                'path' => $outputPath
-            ];
-        }
-
-        // 使用FileUtils验证输出路径
+        // 统一走 FileUtils::validateOutputPath，实现“智能重命名 (1).pdf、(2).pdf ...”
+        // 不再支持任何覆盖模式，所有入口行为保持一致
         return FileUtils::validateOutputPath($outputPath);
     }
 

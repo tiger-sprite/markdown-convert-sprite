@@ -249,6 +249,11 @@ class CLIController
                 'orientation' => $orientation,
             ];
 
+            // 是否覆盖已存在文件：仅当显式传入 --overwrite 时才启用覆盖
+            if (!empty($options['overwrite'])) {
+                $generatorOptions['overwrite_existing'] = true;
+            }
+
             // 如果提供了wkhtmltopdf的二进制路径
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
@@ -359,7 +364,6 @@ class CLIController
         $this->info('  --margin        Page margin in mm');
         $this->info('  --orientation   Page orientation (portrait, landscape)');
         $this->info('  --binary        Path to wkhtmltopdf binary (only for wkhtmltopdf generator)');
-        $this->info('  --overwrite     Overwrite existing files without renaming');
         $this->info('');
         $this->info('Notes:');
         $this->info('  - DomPDF is the default generator with good performance');
