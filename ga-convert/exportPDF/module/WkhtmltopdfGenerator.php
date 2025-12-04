@@ -96,6 +96,13 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
                 return $this->pdf->getOutputFromHtml($html);
             }
         } catch (\Exception $e) {
+            // 记录 wkhtmltopdf 的具体异常信息，方便排查二进制路径 / HTML 内容等问题
+            Logger::conversionFailed('wkhtmltopdf generatePDF exception: ' . $e->getMessage(), [
+                'exception' => get_class($e),
+                'code'      => $e->getCode(),
+                'file'      => $e->getFile(),
+                'line'      => $e->getLine(),
+            ]);
             return false;
         }
     }

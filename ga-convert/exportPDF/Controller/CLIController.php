@@ -146,22 +146,6 @@ class CLIController
             return 1;
         }
 
-        // 验证输出路径
-        $pathValidation = \GAConvert\ExportPDF\module\FileUtils::validateOutputPath($outputPath);
-
-        if (!$pathValidation['success']) {
-            $this->error($pathValidation['message']);
-            return 1;
-        }
-
-        // 更新输出路径（可能已被重命名）
-        $outputPath = $pathValidation['path'];
-
-        // 显示路径验证消息（如果文件被重命名）
-        if ($outputPath != $options['output'] && isset($options['output'])) {
-            $this->info($pathValidation['message']);
-        }
-
         try {
             // 读取 Markdown 内容
             $markdown = file_get_contents($inputPath);
@@ -191,7 +175,7 @@ class CLIController
             // 创建 PDF 生成器
             $pdfGenerator = PDFGeneratorFactory::create($generator, $generatorOptions);
 
-            // 生成 PDF
+            // 生成 PDF（输出路径校验 / 是否覆盖 由生成器内部根据 overwrite_existing 处理）
             $this->info("Converting {$inputPath} to {$outputPath}...");
 
             $result = $pdfGenerator->generateFromMarkdown([
@@ -281,23 +265,11 @@ class CLIController
             foreach ($files as $file) {
                 $outputPath = $outputDir . '/' . basename($file, pathinfo($file, PATHINFO_EXTENSION)) . 'pdf';
 
-                // 验证输出路径
-                $pathValidation = \GAConvert\ExportPDF\module\FileUtils::validateOutputPath($outputPath);
-
-                if (!$pathValidation['success']) {
-                    $this->error($pathValidation['message']);
-                    $failCount++;
-                    continue;
-                }
-
-                // 更新输出路径（可能已被重命名）
-                $outputPath = $pathValidation['path'];
-
                 try {
                     // 读取 Markdown 内容
                     $markdown = file_get_contents($file);
 
-                    // 生成 PDF
+                    // 生成 PDF（输出路径校验 / 是否覆盖 由生成器内部根据 overwrite_existing 处理）
                     $this->info("Converting {$file} to {$outputPath}...");
 
                     $result = $pdfGenerator->generateFromMarkdown([

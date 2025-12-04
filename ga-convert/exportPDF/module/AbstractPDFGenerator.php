@@ -60,7 +60,8 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             'orientation' => 'portrait',
             'margin' => 20,
             'title' => 'Markdown Document',
-            'overwrite_existing' => false // 是否覆盖已存在的文件
+            // 默认覆盖已存在的文件，避免频繁生成 (1).pdf、(2).pdf 等
+            'overwrite_existing' => true
         ], $options);
 
         $basePath = dirname(dirname(dirname(__DIR__)));
@@ -239,7 +240,18 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 将HTML中的相对图片路径转换为绝对路径
+     * 将HTML中的相对图片路径转换为可被 PDF 引擎正确访问的路径
+     *
+     * 当前策略：
+     * 1. Markdown 中的相对路径（相对于 .md 文件所在目录）先解析为绝对文件路径
+     * 2. 如果图片位于项目根目录（GA_PATH）内：
+     *    - 使用 file:/// 形式的绝对路径，让 Dompdf / wkhtmltopdf 直接读取文件
+     * 3. 如果图片位于项目目录外（例如 C:\2\imgs 下）：
+     *    - 为避免 chroot 限制导致图片丢失，优先尝试将图片嵌入为 data:URI（base64）
+     *
+     * 这样可以兼顾：
+     * - 项目内资源的直接访问效率
+     * - 外部 Markdown / 图片（例如批量转换 C:\2\*.md）的可见性
      *
      * @param string $html HTML内容
      * @param string $markdownFilePath Markdown文件的路径
@@ -247,51 +259,138 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
      */
     protected function convertRelativeImagePaths(string $html, string $markdownFilePath): string
     {
+        $markdownRealPath = realpath($markdownFilePath);
+        if ($markdownRealPath === false) {
+            return $html;
+        }
+
         // 获取Markdown文件所在目录
-        $baseDir = dirname(realpath($markdownFilePath));
+        $baseDir = dirname($markdownRealPath);
+
+        // 项目根目录（用于判断图片是否在 GA_PATH 内）
+        $projectRoot = defined('GA_PATH') ? realpath(GA_PATH) : null;
 
         // 使用正则表达式匹配所有img标签的src属性
         $html = preg_replace_callback(
             '/<img\s+([^>]*\s+)?src=["\']([^"\']+)["\']([^>]*)>/i',
-            function ($matches) use ($baseDir) {
+            function ($matches) use ($baseDir, $projectRoot) {
                 $beforeSrc = $matches[1] ?? '';
                 $srcPath = $matches[2];
                 $afterSrc = $matches[3] ?? '';
 
-                // 检查是否是相对路径（不是http://、https://、data:、file://开头）
-                if (!preg_match('/^(https?:\/\/|data:|file:\/\/)/i', $srcPath)) {
-                    // 检查是否是绝对路径
-                    $isAbsolute = false;
-                    if (DIRECTORY_SEPARATOR === '\\') {
-                        // Windows: 检查是否以驱动器字母开头或UNC路径
-                        $isAbsolute = preg_match('/^[A-Z]:/i', $srcPath) || substr($srcPath, 0, 2) === '\\\\';
-                    } else {
-                        // Unix/Linux: 检查是否以/开头
-                        $isAbsolute = substr($srcPath, 0, 1) === '/';
+                // 已经是 http(s)、data 或 file:// 的路径不做处理
+                if (preg_match('/^(https?:\/\/|data:|file:\/\/)/i', $srcPath)) {
+                    return '<img ' . $beforeSrc . 'src="' . $srcPath . '"' . $afterSrc . '>';
+                }
+
+                // 检查是否是绝对路径
+                $isAbsolute = false;
+                if (DIRECTORY_SEPARATOR === '\\') {
+                    // Windows: 检查是否以驱动器字母开头或UNC路径
+                    $isAbsolute = preg_match('/^[A-Z]:/i', $srcPath) || substr($srcPath, 0, 2) === '\\\\';
+                } else {
+                    // Unix/Linux: 检查是否以/开头
+                    $isAbsolute = substr($srcPath, 0, 1) === '/';
+                }
+
+                $absolutePath = $srcPath;
+
+                // 如果是相对路径，转换为绝对路径（相对于 Markdown 所在目录）
+                if (!$isAbsolute) {
+                    $absolutePath = $baseDir . DIRECTORY_SEPARATOR . $srcPath;
+                }
+
+                $absoluteRealPath = realpath($absolutePath);
+
+                if ($absoluteRealPath && file_exists($absoluteRealPath)) {
+                    // 判断图片是否在项目根目录 GA_PATH 内
+                    $insideProject = false;
+                    if ($projectRoot) {
+                        $projectRootLower = strtolower($projectRoot);
+                        $imagePathLower = strtolower($absoluteRealPath);
+                        $insideProject = (strpos($imagePathLower, rtrim($projectRootLower, DIRECTORY_SEPARATOR)) === 0);
                     }
 
-                    // 如果是相对路径，转换为绝对路径
-                    if (!$isAbsolute) {
-                        // 组合基础目录和相对路径
-                        $absolutePath = $baseDir . DIRECTORY_SEPARATOR . $srcPath;
-                        // 规范化路径（解析..和.）
-                        $absolutePath = realpath($absolutePath);
+                    // 对于项目内图片，保持 file:/// 形式，利用 Dompdf 的 chroot 直接访问
+                    if ($insideProject) {
+                        $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
 
-                        if ($absolutePath && file_exists($absolutePath)) {
-                            // 转换为file://协议的URL格式
-                            $srcPath = 'file:///' . str_replace('\\', '/', $absolutePath);
+                        Logger::info("Converted image path (project)", [
+                            'original' => $matches[2],
+                            'absolute' => $srcPath
+                        ]);
+                    } else {
+                        // 对于项目外图片（例如 C:\2 下的图片），优先尝试嵌入为 data:URI，
+                        // 避免 Dompdf 的 chroot 限制导致图片无法显示。
+                        $maxEmbedSize = 5 * 1024 * 1024; // 5MB 安全上限
+                        $fileSize = @filesize($absoluteRealPath);
 
-                            Logger::info("Converted image path", [
-                                'original' => $matches[2],
-                                'absolute' => $srcPath
-                            ]);
+                        if ($fileSize !== false && $fileSize <= $maxEmbedSize) {
+                            $imageData = @file_get_contents($absoluteRealPath);
+                            if ($imageData !== false) {
+                                // 尝试获取 MIME 类型
+                                $mime = null;
+                                if (function_exists('mime_content_type')) {
+                                    $mime = @mime_content_type($absoluteRealPath) ?: null;
+                                }
+                                if ($mime === null) {
+                                    $ext = strtolower(pathinfo($absoluteRealPath, PATHINFO_EXTENSION));
+                                    switch ($ext) {
+                                        case 'jpg':
+                                        case 'jpeg':
+                                            $mime = 'image/jpeg';
+                                            break;
+                                        case 'png':
+                                            $mime = 'image/png';
+                                            break;
+                                        case 'gif':
+                                            $mime = 'image/gif';
+                                            break;
+                                        case 'svg':
+                                            $mime = 'image/svg+xml';
+                                            break;
+                                        case 'webp':
+                                            $mime = 'image/webp';
+                                            break;
+                                        default:
+                                            $mime = 'application/octet-stream';
+                                            break;
+                                    }
+                                }
+
+                                $base64 = base64_encode($imageData);
+                                $srcPath = 'data:' . $mime . ';base64,' . $base64;
+
+                                Logger::info("Embedded image as data URI (external)", [
+                                    'original' => $matches[2],
+                                    'path' => $absoluteRealPath,
+                                    'mime' => $mime,
+                                    'size' => $fileSize
+                                ]);
+                            } else {
+                                // 读取失败时退回到 file:// 方案（可能会被 chroot 拦截）
+                                $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
+
+                                Logger::warning("Failed to read image for embedding, fallback to file URI", [
+                                    'path' => $absoluteRealPath
+                                ]);
+                            }
                         } else {
-                            Logger::warning("Image file not found", [
-                                'path' => $matches[2],
-                                'resolved' => $baseDir . DIRECTORY_SEPARATOR . $matches[2]
+                            // 文件过大，不进行 base64 嵌入，退回到 file:// 方案
+                            $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
+
+                            Logger::info("Image too large for embedding, using file URI", [
+                                'original' => $matches[2],
+                                'path' => $absoluteRealPath,
+                                'size' => $fileSize
                             ]);
                         }
                     }
+                } else {
+                    Logger::warning("Image file not found", [
+                        'path' => $matches[2],
+                        'resolved' => $absolutePath
+                    ]);
                 }
 
                 return '<img ' . $beforeSrc . 'src="' . $srcPath . '"' . $afterSrc . '>';

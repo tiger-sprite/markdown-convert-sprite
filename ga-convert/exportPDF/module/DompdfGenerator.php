@@ -1,4 +1,5 @@
 <?php
+
 /**
  * DompdfGenerator.php
  *
@@ -205,6 +206,9 @@ class DompdfGenerator extends AbstractPDFGenerator
             // 使用简化版的字体样式（不嵌入字体）
             $html = $this->addSimplifiedChineseFontStyles($html);
 
+            // 为 Dompdf 设置页面边距，避免内容紧贴纸张边缘导致右侧被裁剪
+            $html = $this->addPageMarginStyles($html);
+
             // 如果是首次使用字体，进行字体预加载
             $this->ensureFontPreloaded($html);
 
@@ -371,12 +375,17 @@ class DompdfGenerator extends AbstractPDFGenerator
             $this->dompdfOptions->set('isPhpEnabled', false);
             $this->dompdfOptions->set('isRemoteEnabled', true);
 
-            // 启用UTF-8支持
-            $this->dompdfOptions->set('defaultMediaType', 'screen');
+            // 启用 UTF-8 支持，并使用 print 媒体类型，
+            // 这样 assets/css/github.css 中的 @media print 样式
+            // （例如将 .markdown-body 的 max-width 设为 100%）
+            // 会在生成 PDF 时生效，避免右侧内容被裁剪
+            $this->dompdfOptions->set('defaultMediaType', 'print');
             // 重新启用字体子集化以减小PDF文件大小
             $this->dompdfOptions->set('isFontSubsettingEnabled', true);
             $this->dompdfOptions->set('tempDir', sys_get_temp_dir());
-            $this->dompdfOptions->set('chroot', '');
+            // 允许访问整个项目目录下的本地资源（包括 assets/fonts 中的字体），
+            // 同时保留 Dompdf 自身的 rootDir 作为额外的安全根目录
+            $this->dompdfOptions->set('chroot', GA_PATH);
 
             // 设置字体缓存相关选项
             $this->dompdfOptions->set('fontHeightRatio', 1.1);
@@ -496,6 +505,32 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
+     *  e7 bd ae Dompdf  e7 9a 84 e9 a1 b5 e9 a1 be e8 bf 93 e5 8f 00 ef bc 9a @page  a0 a1 aeb 46 ef bc 8c
+     *  e6 8c b5 e7 94 a8 e5 8f a3 e6 af a2 12 e9 a1 b5 e8 be 93 e5 8f 02 ef bc 8c e7 94 a8 e9 a1 b5 e5 8f b3 e5 82 00 e7 94 a8 e5 8f a3 e8 bf 87 e9 a6 b5 e5 8f 00
+     */
+    private function addPageMarginStyles(string $html): string
+    {
+        $margin = $this->options['margin'] ?? 20;
+
+        if (is_array($margin)) {
+            $top = (float)($margin[0] ?? 20);
+            $right = (float)($margin[1] ?? $top);
+            $bottom = (float)($margin[2] ?? $top);
+            $left = (float)($margin[3] ?? $right);
+        } else {
+            $top = $right = $bottom = $left = (float)$margin;
+        }
+
+        $style = "<style>@page { margin: {$top}mm {$right}mm {$bottom}mm {$left}mm; }</style>";
+
+        if (strpos($html, '</head>') !== false) {
+            return str_replace('</head>', $style . '</head>', $html);
+        }
+
+        return $style . $html;
+    }
+
+    /**
      * 修复路径，确保路径格式正确并适用于当前平台
      *
      * @param string $path 需要修复的路径
@@ -546,7 +581,7 @@ class DompdfGenerator extends AbstractPDFGenerator
     private function convertTablesToSimpleFormat(string $html): string
     {
         // 使用正则表达式查找并替换表格
-        return preg_replace_callback('/<table[^>]*>(.*?)<\/table>/s', function($matches) {
+        return preg_replace_callback('/<table[^>]*>(.*?)<\/table>/s', function ($matches) {
             return $this->convertSingleTableToSimpleFormat($matches[0]);
         }, $html);
     }
@@ -724,9 +759,11 @@ class DompdfGenerator extends AbstractPDFGenerator
         foreach ($trNodes as $tr) {
             $cols = 0;
             foreach ($tr->childNodes as $cell) {
-                if ($cell->nodeType === XML_ELEMENT_NODE &&
+                if (
+                    $cell->nodeType === XML_ELEMENT_NODE &&
                     ($cell->nodeName === 'td' || $cell->nodeName === 'th') &&
-                    $cell instanceof \DOMElement) {
+                    $cell instanceof \DOMElement
+                ) {
                     $colspan = $cell->getAttribute('colspan');
                     $cols += $colspan ? (int)$colspan : 1;
                 }
@@ -966,7 +1003,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             } else {
                 Logger::info("Font cache warmup completed successfully");
             }
-
         } catch (\Exception $e) {
             Logger::warning("Font cache warmup failed, but continuing", [
                 'error' => $e->getMessage()
@@ -990,7 +1026,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             $this->clearInternalFontCache($dompdf);
 
             Logger::info("Font cache forcibly saved and internal cache cleared");
-
         } catch (\Exception $e) {
             Logger::warning("Failed to force save font cache", [
                 'error' => $e->getMessage()
@@ -1021,7 +1056,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             $fontMetrics->loadFontFamilies();
 
             Logger::info("Internal font cache cleared and font families reloaded");
-
         } catch (\Exception $e) {
             Logger::warning("Failed to clear internal font cache", [
                 'error' => $e->getMessage()
@@ -1071,7 +1105,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             }
 
             return true;
-
         } catch (\Exception $e) {
             Logger::warning("Font cache validation failed", ['error' => $e->getMessage()]);
             return false;
@@ -1166,7 +1199,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             $this->recreateDompdfInstance();
 
             Logger::info("Font preload completed successfully");
-
         } catch (\Exception $e) {
             Logger::warning("Font preload failed, but continuing", [
                 'error' => $e->getMessage()
@@ -1193,7 +1225,6 @@ class DompdfGenerator extends AbstractPDFGenerator
             $this->usedChineseFont = $currentFont;
 
             Logger::info("Dompdf instance recreated successfully");
-
         } catch (\Exception $e) {
             Logger::warning("Failed to recreate Dompdf instance", [
                 'error' => $e->getMessage()
