@@ -891,6 +891,40 @@ class DompdfGenerator extends AbstractPDFGenerator
             return false;
         }
 
+        // 检查 installed-fonts.json 中的路径是否有效
+        // 如果路径是绝对路径但文件不存在，说明项目目录已改变，需要重新生成
+        $needRegenerate = false;
+        foreach ($installedFonts['simhei'] as $variant => $path) {
+            // 如果是绝对路径（包含盘符或以 / 开头）
+            if (preg_match('/^[A-Za-z]:/', $path) || strpos($path, '/') === 0) {
+                // 检查文件是否存在（需要添加扩展名）
+                $possibleExtensions = ['', '.ttf', '.ufm'];
+                $fileExists = false;
+                foreach ($possibleExtensions as $ext) {
+                    if (file_exists($path . $ext)) {
+                        $fileExists = true;
+                        break;
+                    }
+                }
+
+                if (!$fileExists) {
+                    Logger::info("Font path in installed-fonts.json is invalid (old absolute path)", [
+                        'variant' => $variant,
+                        'path' => $path
+                    ]);
+                    $needRegenerate = true;
+                    break;
+                }
+            }
+        }
+
+        if ($needRegenerate) {
+            Logger::info("installed-fonts.json contains invalid paths, deleting and will regenerate");
+            // 删除无效的缓存文件，让系统重新生成
+            @unlink($installedFontsFile);
+            return false;
+        }
+
         // 检查是否有中文字体的所有必要缓存文件
         $requiredFiles = [
             'simhei_normal_*.ufm',
