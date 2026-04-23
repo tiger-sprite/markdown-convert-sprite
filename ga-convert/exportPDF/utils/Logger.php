@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Logger.php
  *
@@ -75,6 +76,19 @@ class Logger
     ];
 
     /**
+     * 安全执行日志写入；失败时降级到 error_log，不中断主流程
+     */
+    private static function safeWrite(callable $callback, string $fallbackMessage, array $context = []): void
+    {
+        try {
+            $callback(self::getInstance());
+        } catch (\Throwable $e) {
+            $contextText = empty($context) ? '' : ' ' . json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            error_log('[pdf-converter logger fallback] ' . $fallbackMessage . $contextText . ' | logger error: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * 获取日志管理器实例（单例模式）
      *
      * @return LogManager
@@ -107,7 +121,9 @@ class Logger
     {
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 1) {
-            self::getInstance()->error($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->error($message, $context);
+            }, $message, $context);
         }
     }
 
@@ -121,7 +137,10 @@ class Logger
     {
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 1) {
-            self::getInstance()->error("[CONVERSION_FAILED] " . $message, $context);
+            $formattedMessage = "[CONVERSION_FAILED] " . $message;
+            self::safeWrite(function (LogManager $logger) use ($formattedMessage, $context) {
+                $logger->error($formattedMessage, $context);
+            }, $formattedMessage, $context);
         }
     }
 
@@ -135,7 +154,9 @@ class Logger
     {
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 2) {
-            self::getInstance()->warning($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->warning($message, $context);
+            }, $message, $context);
         }
     }
 
@@ -152,7 +173,9 @@ class Logger
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 3) {
             $message = "[CONVERSION_STARTED] Converting {$inputFile} to {$outputFile} using {$generator}";
-            self::getInstance()->info($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->info($message, $context);
+            }, $message, $context);
         }
     }
 
@@ -172,7 +195,9 @@ class Logger
             if ($duration > 0) {
                 $message .= " in {$duration}s";
             }
-            self::getInstance()->info($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->info($message, $context);
+            }, $message, $context);
         }
     }
 
@@ -186,7 +211,9 @@ class Logger
     {
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 3) {
-            self::getInstance()->info($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->info($message, $context);
+            }, $message, $context);
         }
     }
 
@@ -200,7 +227,9 @@ class Logger
     {
         $debugLevel = defined('GA_DEBUG_LEVEL') ? GA_DEBUG_LEVEL : 2;
         if ($debugLevel >= 3) {
-            self::getInstance()->debug($message, $context);
+            self::safeWrite(function (LogManager $logger) use ($message, $context) {
+                $logger->debug($message, $context);
+            }, $message, $context);
         }
     }
 

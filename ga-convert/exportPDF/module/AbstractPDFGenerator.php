@@ -13,8 +13,10 @@ require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
 
 // 加载 Logger 类
 require_once __DIR__ . '/../utils/Logger.php';
+require_once __DIR__ . '/../utils/RuntimeInitializer.php';
 
 use GAConvert\ExportPDF\utils\Logger;
+use GAConvert\ExportPDF\utils\RuntimeInitializer;
 
 abstract class AbstractPDFGenerator implements PDFGeneratorInterface
 {
@@ -55,6 +57,8 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
      */
     public function __construct(array $options = [])
     {
+        RuntimeInitializer::initialize();
+
         $this->options = array_merge([
             'format' => 'A4',
             'orientation' => 'portrait',

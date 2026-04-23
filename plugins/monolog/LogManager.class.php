@@ -89,6 +89,9 @@ class LogManager
         $output = "[%datetime%] %channel%.%level_name%: %message% %context% %extra%\n";
         $formatter = new LineFormatter($output, $dateFormat);
 
+        $this->prepareLogDirectory();
+        $this->fixExistingLogPermissions($logFileName);
+
         // 将字符串级别转换为 Monolog\Level 对象
         if (is_string($level)) {
             $level = strtolower($level);
@@ -99,7 +102,7 @@ class LogManager
             // 为每个日志级别创建单独的处理器
             foreach (self::$levelMap as $levelName => $levelObj) {
                 $logFile = GA_CACHE_DIR . pathinfo($logFileName, PATHINFO_FILENAME) . '.' . $levelName . '.log';
-                $handler = new StreamHandler($logFile, $levelObj);
+                $handler = new StreamHandler($logFile, $levelObj, true, 0666);
                 $handler->setFormatter($formatter);
 
                 // 只处理特定级别的日志
@@ -112,10 +115,41 @@ class LogManager
             $logFile = GA_CACHE_DIR . $logFileName;
 
             // 使用 RotatingFileHandler 实现日志文件轮转
-            $handler = new RotatingFileHandler($logFile, $maxFiles, $level);
+            $handler = new RotatingFileHandler($logFile, $maxFiles, $level, true, 0666);
             $handler->setFormatter($formatter);
 
             $this->logger->pushHandler($handler);
+        }
+    }
+
+    /**
+     * 准备日志目录权限
+     */
+    private function prepareLogDirectory(): void
+    {
+        if (!is_dir(GA_CACHE_DIR)) {
+            @mkdir(GA_CACHE_DIR, 0777, true);
+        }
+
+        @chmod(GA_CACHE_DIR, 0777);
+    }
+
+    /**
+     * 尽量修复已有日志文件权限，便于 Apache / CLI 混合使用
+     */
+    private function fixExistingLogPermissions(string $logFileName): void
+    {
+        $baseName = pathinfo($logFileName, PATHINFO_FILENAME);
+        $patterns = [
+            GA_CACHE_DIR . $baseName . '.log',
+            GA_CACHE_DIR . $baseName . '-*.log',
+            GA_CACHE_DIR . $baseName . '.*.log',
+        ];
+
+        foreach ($patterns as $pattern) {
+            foreach (glob($pattern) ?: [] as $file) {
+                @chmod($file, 0666);
+            }
         }
     }
 
