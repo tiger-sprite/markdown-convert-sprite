@@ -2,17 +2,17 @@
 /**
  * api.php
  *
- * API 入口文件
+ * API Entry File
  */
 
-// 设置错误报告
+// Set error reporting
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
 
-// 设置内容类型
+// Set content type
 header('Content-Type: application/json');
 
-// 加载自动加载器
+// Load autoloader
 $autoloadPaths = [
     __DIR__ . '/../composer/ga/autoload.php',
     __DIR__ . '/../vendor/autoload.php',
@@ -27,7 +27,7 @@ foreach ($autoloadPaths as $autoloadPath) {
     }
 }
 
-// 检查自动加载器是否加载成功
+// Check if autoloader loaded successfully
 if (!class_exists('GAConvert\\ExportPDF\\Controller\\APIController')) {
     echo json_encode([
         'success' => false,
@@ -36,43 +36,43 @@ if (!class_exists('GAConvert\\ExportPDF\\Controller\\APIController')) {
     exit;
 }
 
-// 使用命名空间
+// Use namespace
 use GAConvert\ExportPDF\Controller\APIController;
 
-// 创建API控制器实例
+// Create API controller instance
 $controller = new APIController();
 
-// 准备请求数据
+// Prepare request data
 $request = [];
 
-// 处理GET请求
+// Handle GET request
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $request = $_GET;
 }
-// 处理POST请求
+// Handle POST request
 elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // 处理Content-Type
+    // Handle Content-Type
     $contentType = isset($_SERVER['CONTENT_TYPE']) ? $_SERVER['CONTENT_TYPE'] : '';
     
-    // 处理JSON请求
+    // Handle JSON request
     if (strpos($contentType, 'application/json') !== false) {
         $input = file_get_contents('php://input');
         $request = json_decode($input, true) ?? [];
     }
-    // 处理表单请求
+    // Handle form request
     else {
         $request = $_POST;
         
-        // 处理文件上传
+        // Handle file upload
         if (!empty($_FILES)) {
             foreach ($_FILES as $key => $file) {
                 if ($file['error'] === UPLOAD_ERR_OK) {
-                    // 如果是Markdown文件，读取内容
+                    // If it is a Markdown file, read its content
                     $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
                     if ($ext === 'md' || $ext === 'markdown') {
                         $request['markdown'] = file_get_contents($file['tmp_name']);
                     }
-                    // 保存上传的文件路径
+                    // Save the uploaded file path
                     $request['file_path'] = $file['tmp_name'];
                     $request['file_name'] = $file['name'];
                 }
@@ -81,23 +81,23 @@ elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// 处理请求并获取响应
+// Process request and get response
 $response = $controller->handleRequest($request);
 
-// 检查是否需要输出PDF内容
+// Check if PDF content should be output
 if (isset($response['data']['pdf_content']) && isset($response['data']['download']) && $response['data']['download']) {
-    // 解码Base64内容
+    // Decode Base64 content
     $pdfContent = base64_decode($response['data']['pdf_content']);
     
-    // 设置响应头
+    // Set response headers
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="document.pdf"');
     header('Content-Length: ' . strlen($pdfContent));
     
-    // 输出PDF内容
+    // Output PDF content
     echo $pdfContent;
     exit;
 }
 
-// 输出JSON响应
+// Output JSON response
 echo json_encode($response, JSON_UNESCAPED_UNICODE);

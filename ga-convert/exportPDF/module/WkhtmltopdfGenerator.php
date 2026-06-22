@@ -3,15 +3,15 @@
 /**
  * WkhtmltopdfGenerator.php
  *
- * 使用 wkhtmltopdf 将 HTML 转换为 PDF
+ * Convert HTML to PDF using wkhtmltopdf
  */
 
 namespace GAConvert\ExportPDF\module;
 
-// 加载系统配置
+// Load system configuration
 require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
 
-// 加载 Logger 类
+// Load Logger class
 require_once __DIR__ . '/../utils/Logger.php';
 
 use Knp\Snappy\Pdf;
@@ -20,19 +20,19 @@ use GAConvert\ExportPDF\utils\Logger;
 class WkhtmltopdfGenerator extends AbstractPDFGenerator
 {
     /**
-     * @var Pdf wkhtmltopdf 实例
+     * @var Pdf wkhtmltopdf instance
      */
     private $pdf;
 
     /**
-     * @var string wkhtmltopdf 二进制文件路径
+     * @var string wkhtmltopdf binary path
      */
     private $binary;
 
     /**
-     * 构造函数
+     * Constructor
      *
-     * @param array $options 配置选项
+     * @param array $options Configuration options
      */
     public function __construct(array $options = [])
     {
@@ -41,19 +41,19 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
         $this->binary = $options['binary'] ?? $this->findBinary();
 
         if ($this->isSupported()) {
-            // 记录 wkhtmltopdf 初始化信息
+            // Log wkhtmltopdf initialization info
             Logger::info("Initializing wkhtmltopdf generator", [
                 'binary_path' => $this->binary,
                 'environment' => DIRECTORY_SEPARATOR === '\\' ? 'Windows' : 'Linux',
                 'display' => getenv('DISPLAY') ?: 'not set'
             ]);
 
-            // 在 Linux 环境下，如果需要使用 xvfb-run，则修改二进制路径
+            // In Linux environment, modify binary path if xvfb-run is needed
             $effectiveBinary = $this->getEffectiveBinary();
             $this->pdf = new Pdf($effectiveBinary);
             $this->configurePdf();
         } else {
-            // 记录不支持的原因
+            // Log the reason for unsupported status
             Logger::fatal("wkhtmltopdf not supported", [
                 'binary_path' => $this->binary ?: 'not found',
                 'binary_exists' => $this->binary ? file_exists($this->binary) : false,
@@ -64,10 +64,10 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 从 HTML 生成 PDF
+     * Generate PDF from HTML
      *
-     * @param array $data 包含 html, title, outputPath 的数组
-     * @return bool|string 成功时返回 true 或 PDF 内容，失败时返回 false
+     * @param array $data Array containing html, title, and outputPath
+     * @return bool|string Returns true or PDF content on success, false on failure
      */
     public function generatePDF(array $data)
     {
@@ -80,23 +80,23 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
         }
 
         try {
-            // 准备 HTML
+            // Prepare HTML
             $html = $this->prepareHtml(
                 $data['html'],
                 $data['title'] ?? $this->options['title']
             );
 
-            // 生成 PDF
+            // Generate PDF
             if (isset($data['outputPath'])) {
-                // 保存到文件
+                // Save to file
                 $this->pdf->generateFromHtml($html, $data['outputPath']);
                 return true;
             } else {
-                // 返回 PDF 内容
+                // Return PDF content
                 return $this->pdf->getOutputFromHtml($html);
             }
         } catch (\Exception $e) {
-            // 记录 wkhtmltopdf 的具体异常信息，方便排查二进制路径 / HTML 内容等问题
+            // Log detailed wkhtmltopdf exception info for troubleshooting binary path / HTML content issues
             Logger::conversionFailed('wkhtmltopdf generatePDF exception: ' . $e->getMessage(), [
                 'exception' => get_class($e),
                 'code'      => $e->getCode(),
@@ -108,29 +108,29 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 检查环境是否支持 wkhtmltopdf
+     * Check if the environment supports wkhtmltopdf
      *
-     * @return bool 环境是否支持
+     * @return bool Whether the environment supports it
      */
     public function isSupported(): bool
     {
-        // Windows环境下只检查文件是否存在，不检查是否可执行
+        // On Windows, only check if the file exists, not whether it is executable
         if (DIRECTORY_SEPARATOR === '\\') {
             return !empty($this->binary) && file_exists($this->binary);
         }
 
-        // Linux/Mac环境下检查文件是否存在且可执行
+        // On Linux/Mac, check if the file exists and is executable
         return !empty($this->binary) && file_exists($this->binary) && is_executable($this->binary);
     }
 
     /**
-     * 查找 wkhtmltopdf 二进制文件
+     * Find the wkhtmltopdf binary
      *
-     * @return string|null 二进制文件路径或 null
+     * @return string|null Binary path or null
      */
     private function findBinary(): ?string
     {
-        // 常见的 wkhtmltopdf 路径
+        // Common wkhtmltopdf paths
         $paths = [
             '/usr/local/bin/wkhtmltopdf',
             '/usr/bin/wkhtmltopdf',
@@ -141,7 +141,7 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             'wkhtmltopdf.exe'
         ];
 
-        // 检查环境变量
+        // Check environment variables
         $pathEnv = getenv('PATH');
         if ($pathEnv) {
             $pathDirs = explode(PATH_SEPARATOR, $pathEnv);
@@ -152,9 +152,9 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             }
         }
 
-        // Windows特殊路径
+        // Windows-specific paths
         if (DIRECTORY_SEPARATOR === '\\') {
-            // 检查Program Files下的所有子目录
+            // Check all subdirectories under Program Files
             $progFiles = [
                 'C:\\Program Files',
                 'C:\\Program Files (x86)'
@@ -173,17 +173,17 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             }
         }
 
-        // 检查每个路径
+        // Check each path
         foreach ($paths as $path) {
             if (file_exists($path)) {
-                // Windows上不检查是否可执行，因为Windows权限系统不同
+                // Skip executable check on Windows due to different permission model
                 if (DIRECTORY_SEPARATOR === '\\' || is_executable($path)) {
                     return $path;
                 }
             }
         }
 
-        // Windows下尝试使用where命令查找
+        // On Windows, try using the where command to locate
         if (DIRECTORY_SEPARATOR === '\\' && function_exists('exec') && !in_array('exec', explode(',', ini_get('disable_functions')))) {
             $output = [];
             $returnVar = 0;
@@ -192,7 +192,7 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
                 return $output[0];
             }
         }
-        // 尝试使用 which 命令查找（仅限 Unix/Linux）
+        // Try using the which command to locate (Unix/Linux only)
         elseif (function_exists('exec') && !in_array('exec', explode(',', ini_get('disable_functions')))) {
             $output = [];
             $returnVar = 0;
@@ -206,28 +206,28 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 获取有效的二进制文件路径
-     * 在 Linux 环境下，如果检测到需要 X11 但没有显示服务器，则使用 xvfb-run
+     * Get the effective binary path
+     * In Linux environment, use xvfb-run if X11 is needed but no display server is available
      *
-     * @return string 有效的二进制文件路径
+     * @return string Effective binary path
      */
     private function getEffectiveBinary(): string
     {
-        // Windows 环境直接返回原始路径
+        // On Windows, return the original path directly
         if (DIRECTORY_SEPARATOR === '\\') {
             return $this->binary;
         }
 
-        // Linux 环境检查是否需要 xvfb-run
+        // On Linux, check if xvfb-run is needed
         if ($this->needsXvfb()) {
-            // 检查 xvfb-run 是否可用
+            // Check if xvfb-run is available
             $xvfbPath = $this->findXvfb();
             if ($xvfbPath) {
-                // 使用 xvfb-run 包装 wkhtmltopdf
+                // Wrap wkhtmltopdf with xvfb-run
                 Logger::info("Using xvfb-run for headless environment: {$xvfbPath}");
                 return "{$xvfbPath} -a -s \"-screen 0 1024x768x24\" {$this->binary}";
             } else {
-                // 找不到 xvfb-run，记录警告
+                // xvfb-run not found, log a warning
                 Logger::warning("Running in headless environment but xvfb-run not found. PDF generation may fail.", [
                     'environment' => 'Linux headless',
                     'display' => getenv('DISPLAY') ?: 'not set',
@@ -240,30 +240,30 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 检查是否需要使用 xvfb-run
+     * Check if xvfb-run is needed
      *
      * @return bool
      */
     private function needsXvfb(): bool
     {
-        // 如果明确设置不使用 xvfb，则跳过
+        // Skip if explicitly configured to disable xvfb
         if (isset($this->options['disable_xvfb']) && $this->options['disable_xvfb']) {
             return false;
         }
 
-        // 检查是否有 DISPLAY 环境变量
+        // Check for the DISPLAY environment variable
         if (!empty(getenv('DISPLAY'))) {
             return false;
         }
 
-        // 在无头环境下，通常需要 xvfb
+        // In headless environments, xvfb is usually needed
         return true;
     }
 
     /**
-     * 查找 xvfb-run 二进制文件
+     * Find the xvfb-run binary
      *
-     * @return string|null xvfb-run 路径，如果未找到则返回 null
+     * @return string|null xvfb-run path, or null if not found
      */
     private function findXvfb(): ?string
     {
@@ -279,7 +279,7 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
             }
         }
 
-        // 尝试使用 which 命令查找
+        // Try using the which command to locate
         $which = trim(shell_exec('which xvfb-run 2>/dev/null') ?? '');
         if (!empty($which) && file_exists($which) && is_executable($which)) {
             return $which;
@@ -289,34 +289,34 @@ class WkhtmltopdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 配置 PDF 生成器
+     * Configure the PDF generator
      */
     private function configurePdf(): void
     {
-        // 设置基本选项
+        // Set basic options
         $this->pdf->setOption('encoding', 'UTF-8');
         $this->pdf->setOption('page-size', $this->options['format']);
         $this->pdf->setOption('orientation', $this->options['orientation']);
 
-        // 设置边距
+        // Set margins
         $margin = $this->options['margin'];
         $this->pdf->setOption('margin-top', "{$margin}mm");
         $this->pdf->setOption('margin-right', "{$margin}mm");
         $this->pdf->setOption('margin-bottom', "{$margin}mm");
         $this->pdf->setOption('margin-left', "{$margin}mm");
 
-        // 设置其他选项
+        // Set other options
         $this->pdf->setOption('print-media-type', true);
         $this->pdf->setOption('enable-local-file-access', true);
         $this->pdf->setOption('disable-smart-shrinking', true);
 
-        // 图片质量设置（减小PDF体积）
-        // image-quality: 0-100，默认94，降低可减小文件大小
+        // Image quality settings (reduce PDF size)
+        // image-quality: 0-100, default 94, lower values reduce file size
         $this->pdf->setOption('image-quality', $this->options['image_quality'] ?? 85);
-        // image-dpi: 图片DPI，默认600，降低可减小文件大小
+        // image-dpi: Image DPI, default 600, lower values reduce file size
         $this->pdf->setOption('image-dpi', $this->options['image_dpi'] ?? 300);
 
-        // 设置自定义选项
+        // Set custom options
         if (isset($this->options['pdf_options']) && is_array($this->options['pdf_options'])) {
             foreach ($this->options['pdf_options'] as $key => $value) {
                 $this->pdf->setOption($key, $value);

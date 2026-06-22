@@ -2,7 +2,7 @@
 /**
  * MarkdownParser.php
  * 
- * 使用 cebe/markdown 将 Markdown 转换为 HTML
+ * Converts Markdown to HTML using cebe/markdown
  */
 
 namespace GAConvert\ExportPDF\module;
@@ -12,12 +12,12 @@ use cebe\markdown\GithubMarkdown;
 class MarkdownParser
 {
     /**
-     * @var GithubMarkdown Markdown 解析器
+     * @var GithubMarkdown Markdown parser
      */
     private $parser;
 
     /**
-     * 构造函数
+     * Constructor
      */
     public function __construct()
     {
@@ -28,10 +28,10 @@ class MarkdownParser
     }
 
     /**
-     * 解析 Markdown 为 HTML
+     * Parse Markdown to HTML
      * 
-     * @param string $markdown Markdown 内容
-     * @return array 包含 HTML 和标题的数组
+     * @param string $markdown Markdown content
+     * @return array Array containing HTML and title
      */
     public function parse(string $markdown): array
     {
@@ -42,13 +42,13 @@ class MarkdownParser
             ];
         }
 
-        // 提取 front matter
+        // Extract front matter
         $result = $this->extractFrontMatter($markdown);
         
-        // 转换 Markdown 为 HTML
+        // Convert Markdown to HTML
         $html = $this->parser->parse($result['content']);
         
-        // 识别并处理目录结构代码块
+        // Detect and process directory structure code blocks
         $html = $this->processDirectoryStructureCodeBlocks($html);
         
         return [
@@ -58,45 +58,45 @@ class MarkdownParser
     }
     
     /**
-     * 处理 HTML 中的目录结构代码块
+     * Process directory structure code blocks in HTML
      * 
-     * @param string $html 生成的HTML内容
-     * @return string 处理后的HTML
+     * @param string $html Generated HTML content
+     * @return string Processed HTML
      */
     private function processDirectoryStructureCodeBlocks(string $html): string
     {
-        // 查找所有代码块，正则表达式匹配HTML代码块
+        // Find all code blocks using a regex to match HTML code blocks
         return preg_replace_callback('/<pre><code(?:\s+class="[^"]*")?>(.+?)<\/code><\/pre>/s', function($matches) {
             $codeContent = html_entity_decode($matches[1]);
             
-            // 检测是否是目录结构
+            // Detect if this is a directory structure
             if ($this->isDirectoryStructure($codeContent)) {
-                // 为目录结构代码块添加特殊的类
+                // Add a special class for directory structure code blocks
                 return '<pre><code class="language-directory-structure">' . 
                     htmlspecialchars($codeContent, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8') . 
                     '</code></pre>';
             }
             
-            // 保持原始代码块不变
+            // Keep original code block unchanged
             return $matches[0];
         }, $html);
     }
     
     /**
-     * 检测代码块是否为目录结构
+     * Detect if a code block is a directory structure
      * 
-     * @param string $content 代码块内容
-     * @return bool 是否是目录结构
+     * @param string $content Code block content
+     * @return bool Whether it is a directory structure
      */
     private function isDirectoryStructure(string $content): bool
     {
-        // 目录结构的典型模式
+        // Typical patterns of directory structures
         $patterns = [
-            '/^\|[-─]/', // |-- 或 |─ 开头
-            '/^[├└][-─]/', // ├─ 或 └─ 开头
-            '/^(\s*)[│┃]/', // │ 或 ┃ 字符
-            '/^(\s*)[+\-|]--/', // +-- 或 --- 或 |-- 开头
-            '/tree\s+/', // tree命令输出
+            '/^\|[-─]/', // Starts with |-- or |─
+            '/^[├└][-─]/', // Starts with ├─ or └─
+            '/^(\s*)[│┃]/', // │ or ┃ characters
+            '/^(\s*)[+\-|]--/', // Starts with +-- or --- or |--
+            '/tree\s+/', // tree command output
         ];
         
         $lines = explode("\n", $content);
@@ -106,20 +106,20 @@ class MarkdownParser
             foreach ($patterns as $pattern) {
                 if (preg_match($pattern, $line)) {
                     $structureLineCount++;
-                    break; // 找到一个匹配就跳到下一行
+                    break; // Move to next line once a match is found
                 }
             }
         }
         
-        // 如果超过30%的行匹配目录结构模式，则认为是目录结构
+        // If more than 30% of lines match directory structure patterns, consider it a directory structure
         return ($structureLineCount > 0) && ($structureLineCount / count($lines) > 0.3);
     }
 
     /**
-     * 从 Markdown 中提取 front matter
+     * Extract front matter from Markdown
      * 
-     * @param string $markdown Markdown 内容
-     * @return array 包含处理后的内容和标题的数组
+     * @param string $markdown Markdown content
+     * @return array Array containing processed content and title
      */
     private function extractFrontMatter(string $markdown): array
     {
@@ -131,7 +131,7 @@ class MarkdownParser
             $yaml = $matches[1];
             $content = preg_replace('/^---\s*\n[\s\S]+?\n---\s*\n/', '', $markdown);
             
-            // 提取标题
+            // Extract title
             if (preg_match('/title:\s*[\'"]?(.*?)[\'"]?\s*(\n|$)/', $yaml, $titleMatches)) {
                 $title = $titleMatches[1];
             }
@@ -141,12 +141,12 @@ class MarkdownParser
             $toml = $matches[1];
             $content = preg_replace('/^\+\+\+\s*\n[\s\S]+?\n\+\+\+\s*\n/', '', $markdown);
             
-            // 提取标题
+            // Extract title
             if (preg_match('/title\s*=\s*[\'"`]?(.*?)[\'"`]?\s*(\n|$)/', $toml, $titleMatches)) {
                 $title = $titleMatches[1];
             }
         }
-        // 尝试从第一个标题提取标题
+        // Try to extract title from the first heading
         elseif (preg_match('/^#\s+(.*?)(\n|$)/', $markdown, $matches)) {
             $title = $matches[1];
         }

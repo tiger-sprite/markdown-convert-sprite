@@ -3,52 +3,53 @@
 /**
  * CLIController.php
  *
- * ExportPDF命令行控制器 - 处理命令行界面的PDF转换请求
+ * ExportPDF CLI Controller - Handles PDF conversion requests from the command line interface
  *
- * 功能概述：
- * 提供完整的命令行界面，支持单文件转换、批量转换、环境检查等功能。
- * 是ExportPDF模块的主要命令行入口点。
+ * Feature Overview:
+ * Provides a complete command-line interface supporting single file conversion,
+ * batch conversion, environment checks, and more. It serves as the main CLI
+ * entry point for the ExportPDF module.
  *
- * 支持的命令：
- * - convert: 单文件Markdown到PDF转换
- * - batch: 批量转换目录中的Markdown文件
- * - check-support: 检查PDF生成器环境支持
- * - help: 显示帮助信息
+ * Supported Commands:
+ * - convert: Convert a single Markdown file to PDF
+ * - batch: Batch convert Markdown files in a directory
+ * - check-support: Check PDF generator environment support
+ * - help: Display help information
  *
- * 支持的选项：
- * - --input: 输入文件或目录路径
- * - --output: 输出文件或目录路径
- * - --generator: PDF生成器类型 (dompdf, wkhtmltopdf, auto)
- * - --format: 页面格式 (A4, Letter等)
- * - --margin: 页边距设置
- * - --orientation: 页面方向 (portrait, landscape)
- * - --binary: wkhtmltopdf二进制文件路径
- * - --overwrite: 覆盖现有文件
+ * Supported Options:
+ * - --input: Input file or directory path
+ * - --output: Output file or directory path
+ * - --generator: PDF generator type (dompdf, wkhtmltopdf, auto)
+ * - --format: Page format (A4, Letter, etc.)
+ * - --margin: Page margin settings
+ * - --orientation: Page orientation (portrait, landscape)
+ * - --binary: Path to wkhtmltopdf binary
+ * - --overwrite: Overwrite existing files
  *
- * 特色功能：
- * - 智能输出路径验证和重命名
- * - 彩色终端输出（成功/错误/信息）
- * - 详细的进度反馈和错误报告
- * - 批量转换的统计信息
- * - 环境兼容性检查
+ * Featured Capabilities:
+ * - Smart output path validation and renaming
+ * - Colorful terminal output (success/error/info)
+ * - Detailed progress feedback and error reporting
+ * - Batch conversion statistics
+ * - Environment compatibility checks
  *
- * 使用示例：
+ * Usage Examples:
  * ```bash
- * # 单文件转换
+ * # Single file conversion
  * php cli.php convert --input=document.md --output=document.pdf
  *
- * # 批量转换
+ * # Batch conversion
  * php cli.php batch --input=./docs --output=./pdfs
  *
- * # 指定生成器
+ * # Specify generator
  * php cli.php convert --input=demo.md --generator=dompdf
  *
- * # 检查环境支持
+ * # Check environment support
  * php cli.php check-support
  * ```
  *
  * @package GAConvert\ExportPDF\Controller
- * @author tiger
+ * @author adam
  * @version 1.0.0
  * @since 1.0.0
  */
@@ -58,21 +59,22 @@ namespace GAConvert\ExportPDF\Controller;
 use GAConvert\ExportPDF\module\PDFGeneratorFactory;
 
 /**
- * 命令行控制器类
+ * CLI Controller class
  *
- * 处理所有命令行相关的PDF转换请求，提供用户友好的命令行界面。
+ * Handles all CLI-related PDF conversion requests, providing a user-friendly
+ * command line interface.
  */
 class CLIController
 {
     /**
-     * @var array 命令行参数
+     * @var array CLI arguments
      */
     private $args;
 
     /**
-     * 构造函数
+     * Constructor
      *
-     * @param array $args 命令行参数
+     * @param array $args CLI arguments
      */
     public function __construct(array $args = [])
     {
@@ -80,17 +82,17 @@ class CLIController
     }
 
     /**
-     * 运行命令行控制器
+     * Run the CLI controller
      *
-     * @return int 退出代码
+     * @return int Exit code
      */
     public function run(): int
     {
         try {
-            // 解析命令行参数
+            // Parse CLI arguments
             $command = $this->args[1] ?? 'help';
 
-            // 执行命令
+            // Execute command
             switch ($command) {
                 case 'convert':
                     return $this->handleConvert();
@@ -117,16 +119,16 @@ class CLIController
     }
 
     /**
-     * 处理转换命令
+     * Handle convert command
      *
-     * @return int 退出代码
+     * @return int Exit code
      */
     private function handleConvert(): int
     {
-        // 解析参数
+        // Parse options
         $options = $this->parseOptions();
 
-        // 检查必要参数
+        // Check required parameters
         if (!isset($options['input'])) {
             $this->error('Missing required parameter: --input');
             return 1;
@@ -134,35 +136,35 @@ class CLIController
 
         $inputPath = $options['input'];
         $outputPath = $options['output'] ?? $this->getOutputPath($inputPath);
-        $generator = $options['generator'] ?? 'dompdf'; // 默认使用 DomPDF
+        $generator = $options['generator'] ?? 'dompdf'; // Default to DomPDF
         $format = $options['format'] ?? 'A4';
         $margin = $options['margin'] ?? 20;
         $orientation = $options['orientation'] ?? 'portrait';
-        $binary = $options['binary'] ?? ''; // wkhtmltopdf二进制文件路径
+        $binary = $options['binary'] ?? ''; // Path to wkhtmltopdf binary
 
-        // 检查输入文件是否存在
+        // Check if input file exists
         if (!file_exists($inputPath)) {
             $this->error("Input file not found: {$inputPath}");
             return 1;
         }
 
         try {
-            // 读取 Markdown 内容
+            // Read Markdown content
             $markdown = file_get_contents($inputPath);
 
-            // 创建 PDF 生成器选项
+            // Create PDF generator options
             $generatorOptions = [
                 'format' => $format,
                 'margin' => $margin,
                 'orientation' => $orientation,
             ];
 
-            // 如果提供了wkhtmltopdf的二进制路径
+            // If wkhtmltopdf binary path is provided
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
             }
 
-            // 图片质量设置（仅wkhtmltopdf）
+            // Image quality settings (wkhtmltopdf only)
             if ($generator === 'wkhtmltopdf') {
                 if (isset($options['image-quality'])) {
                     $generatorOptions['image_quality'] = (int)$options['image-quality'];
@@ -172,10 +174,10 @@ class CLIController
                 }
             }
 
-            // 创建 PDF 生成器
+            // Create PDF generator
             $pdfGenerator = PDFGeneratorFactory::create($generator, $generatorOptions);
 
-            // 生成 PDF（输出路径校验 / 是否覆盖 由生成器内部根据 overwrite_existing 处理）
+            // Generate PDF (output path validation / overwrite is handled internally by the generator based on overwrite_existing)
             $this->info("Converting {$inputPath} to {$outputPath}...");
 
             $result = $pdfGenerator->generateFromMarkdown([
@@ -198,16 +200,16 @@ class CLIController
     }
 
     /**
-     * 处理批量转换命令
+     * Handle batch convert command
      *
-     * @return int 退出代码
+     * @return int Exit code
      */
     private function handleBatchConvert(): int
     {
-        // 解析参数
+        // Parse options
         $options = $this->parseOptions();
 
-        // 检查必要参数
+        // Check required parameters
         if (!isset($options['input'])) {
             $this->error('Missing required parameter: --input');
             return 1;
@@ -215,26 +217,26 @@ class CLIController
 
         $inputDir = $options['input'];
         $outputDir = $options['output'] ?? $inputDir;
-        $generator = $options['generator'] ?? 'dompdf'; // 默认使用 DomPDF
+        $generator = $options['generator'] ?? 'dompdf'; // Default to DomPDF
         $format = $options['format'] ?? 'A4';
         $margin = $options['margin'] ?? 20;
         $orientation = $options['orientation'] ?? 'portrait';
-        $binary = $options['binary'] ?? ''; // wkhtmltopdf二进制文件路径
+        $binary = $options['binary'] ?? ''; // Path to wkhtmltopdf binary
 
-        // 检查输入目录是否存在
+        // Check if input directory exists
         if (!is_dir($inputDir)) {
             $this->error("Input directory not found: {$inputDir}");
             return 1;
         }
 
-        // 创建输出目录
+        // Create output directory
         if (!is_dir($outputDir) && !mkdir($outputDir, 0755, true)) {
             $this->error("Failed to create output directory: {$outputDir}");
             return 1;
         }
 
         try {
-            // 获取 Markdown 文件
+            // Get Markdown files
             $files = glob($inputDir . '/*.{md,markdown}', GLOB_BRACE);
 
             if (empty($files)) {
@@ -242,27 +244,27 @@ class CLIController
                 return 0;
             }
 
-            // 创建 PDF 生成器选项
+            // Create PDF generator options
             $generatorOptions = [
                 'format' => $format,
                 'margin' => $margin,
                 'orientation' => $orientation,
             ];
 
-            // 是否覆盖已存在文件：仅当显式传入 --overwrite 时才启用覆盖
+            // Whether to overwrite existing files: only enable overwrite when --overwrite is explicitly passed
             if (!empty($options['overwrite'])) {
                 $generatorOptions['overwrite_existing'] = true;
             }
 
-            // 如果提供了wkhtmltopdf的二进制路径
+            // If wkhtmltopdf binary path is provided
             if (!empty($binary) && $generator === 'wkhtmltopdf') {
                 $generatorOptions['binary'] = $binary;
             }
 
-            // 创建 PDF 生成器
+            // Create PDF generator
             $pdfGenerator = PDFGeneratorFactory::create($generator, $generatorOptions);
 
-            // 转换每个文件
+            // Convert each file
             $this->info("Found " . count($files) . " markdown files. Converting...");
             $successCount = 0;
             $failCount = 0;
@@ -271,10 +273,10 @@ class CLIController
                 $outputPath = $outputDir . '/' . basename($file, pathinfo($file, PATHINFO_EXTENSION)) . 'pdf';
 
                 try {
-                    // 读取 Markdown 内容
+                    // Read Markdown content
                     $markdown = file_get_contents($file);
 
-                    // 生成 PDF（输出路径校验 / 是否覆盖 由生成器内部根据 overwrite_existing 处理）
+                    // Generate PDF (output path validation / overwrite is handled internally by the generator based on overwrite_existing)
                     $this->info("Converting {$file} to {$outputPath}...");
 
                     $result = $pdfGenerator->generateFromMarkdown([
@@ -304,18 +306,18 @@ class CLIController
     }
 
     /**
-     * 处理检查支持命令
+     * Handle check support command
      *
-     * @return int 退出代码
+     * @return int Exit code
      */
     private function handleCheckSupport(): int
     {
         try {
-            // 检查 wkhtmltopdf 支持
+            // Check wkhtmltopdf support
             $wkhtmltopdf = new \GAConvert\ExportPDF\module\WkhtmltopdfGenerator();
             $wkhtmltopdfSupported = $wkhtmltopdf->isSupported();
 
-            // 检查 dompdf 支持
+            // Check dompdf support
             $dompdf = new \GAConvert\ExportPDF\module\DompdfGenerator();
             $dompdfSupported = $dompdf->isSupported();
 
@@ -340,9 +342,9 @@ class CLIController
     }
 
     /**
-     * 显示帮助信息
+     * Display help information
      *
-     * @return int 退出代码
+     * @return int Exit code
      */
     private function showHelp(): int
     {
@@ -380,9 +382,9 @@ class CLIController
     }
 
     /**
-     * 解析命令行选项
+     * Parse CLI options
      *
-     * @return array 选项数组
+     * @return array Options array
      */
     private function parseOptions(): array
     {
@@ -401,10 +403,10 @@ class CLIController
     }
 
     /**
-     * 获取 PDF 输出路径
+     * Get PDF output path
      *
-     * @param string $inputPath 输入文件路径
-     * @return string 输出文件路径
+     * @param string $inputPath Input file path
+     * @return string Output file path
      */
     private function getOutputPath(string $inputPath): string
     {
@@ -413,9 +415,9 @@ class CLIController
     }
 
     /**
-     * 输出信息
+     * Output info message
      *
-     * @param string $message 消息
+     * @param string $message Message
      */
     private function info(string $message): void
     {
@@ -423,9 +425,9 @@ class CLIController
     }
 
     /**
-     * 输出成功信息
+     * Output success message
      *
-     * @param string $message 消息
+     * @param string $message Message
      */
     private function success(string $message): void
     {
@@ -433,9 +435,9 @@ class CLIController
     }
 
     /**
-     * 输出错误信息
+     * Output error message
      *
-     * @param string $message 消息
+     * @param string $message Message
      */
     private function error(string $message): void
     {

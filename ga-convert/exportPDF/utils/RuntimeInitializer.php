@@ -3,10 +3,10 @@
 namespace GAConvert\ExportPDF\utils;
 
 /**
- * ExportPDF 模块运行时初始化
+ * ExportPDF module runtime initialization
  *
- * 仅处理业务模块自身需要的运行时配置，
- * 避免把业务兼容逻辑放进 system.php。
+ * Only handles runtime configuration required by the business module itself,
+ * avoiding the introduction of business compatibility logic into system.php.
  */
 class RuntimeInitializer
 {
@@ -16,7 +16,7 @@ class RuntimeInitializer
     private static $initialized = false;
 
     /**
-     * 初始化 ExportPDF 运行时环境
+     * Initialize the ExportPDF runtime environment
      */
     public static function initialize(): void
     {
@@ -29,10 +29,10 @@ class RuntimeInitializer
     }
 
     /**
-     * 为 shell 转义和外部命令执行设置 UTF-8 locale
+     * Set UTF-8 locale for shell escaping and external command execution
      *
-     * 主要用于 Linux / Unix 环境下，
-     * 避免 escapeshellarg 处理中文路径时因 locale 不正确而失败。
+     * Primarily used in Linux / Unix environments,
+     * to prevent escapeshellarg from failing on Chinese paths due to incorrect locale settings.
      */
     private static function initializeUtf8Locale(): void
     {

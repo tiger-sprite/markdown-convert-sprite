@@ -1,185 +1,236 @@
 # Markdown Convert Sprite
 
-一个强大的 PHP Markdown 转 PDF 工具，支持多种生成引擎和丰富的配置选项。
+> A powerful PHP tool for converting Markdown files to PDF, supporting multiple rendering engines and rich configuration options.
 
 ---
 
-## 1. 功能介绍
+## Table of Contents
 
-**Markdown Convert Sprite** 是一个专业的 Markdown 文档转 PDF 工具，旨在解决以下问题：
-
-- **文档格式转换**：将 Markdown 文档快速转换为高质量的 PDF 文件
-- **批量处理**：支持批量转换整个目录下的 Markdown 文件
-- **中文支持**：完整支持中文字符显示和排版
-- **跨平台兼容**：支持 Windows、macOS、Linux 等多种操作系统
-- **灵活集成**：提供 API、CLI、Include 三种使用方式，适应不同场景
-
----
-
-## 2. 功能特色
-
-### 2.1 功能列表
-
-- ✅ **双引擎支持**：内置 Dompdf 和 wkhtmltopdf 两种 PDF 生成引擎，可根据需求选择
-- ✅ **完整中文支持**：自动字体缓存管理，开箱即用的中文渲染
-- ✅ **丰富配置选项**：支持页面大小（A4/Letter/Legal）、方向（横向/纵向）、边距等自定义
-- ✅ **图片处理**：自动处理 Markdown 中的图片路径，支持相对路径和外部图片
-- ✅ **智能文件命名**：自动重命名避免覆盖（如 `file.pdf` → `file(1).pdf`）
-- ✅ **批量转换**：一次性转换整个目录下的所有 Markdown 文件
-- ✅ **详细日志**：完整的日志记录，方便调试和问题排查
-- ✅ **GitHub 风格样式**：内置 GitHub Markdown 样式，生成美观的 PDF
-
-### 2.2 提供的接口方式
-
-#### API 方式
-通过 HTTP 接口调用，适合 Web 应用集成：
-```bash
-POST http://your-domain/php-bin/api.php
-Content-Type: application/json
-
-{
-  "markdown": "# Hello World\n\nThis is a test.",
-  "output": "output.pdf",
-  "options": {
-    "generator": "dompdf",
-    "format": "A4"
-  }
-}
-```
-
-#### CLI 方式
-命令行工具，适合脚本自动化和批处理：
-```bash
-php php-bin/cli.php convert --input=input.md --output=output.pdf --generator=dompdf
-```
-
-#### Include 方式
-直接在 PHP 代码中引入使用，适合深度集成：
-```php
-require_once 'php-bin/include.php';
-\GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf');
-```
+- [1. Introduction](#1-introduction)
+- [2. Features](#2-features)
+- [3. Installation](#3-installation)
+- [4. Quick Start](#4-quick-start)
+- [5. Usage Modes](#5-usage-modes)
+  - [5.1 CLI Mode](#51-cli-mode)
+  - [5.2 API Mode](#52-api-mode)
+  - [5.3 Include Mode](#53-include-mode)
+- [6. Configuration Options](#6-configuration-options)
+- [7. FAQ & Troubleshooting](#7-faq--troubleshooting)
+- [8. License](#8-license)
 
 ---
 
-## 3. 安装方式
+## 1. Introduction
 
-### 3.1 需要的依赖
+**Markdown Convert Sprite** is a professional Markdown-to-PDF conversion tool built with PHP. It addresses the following needs:
 
-**基础依赖：**
-- PHP 7.2 或更高版本
-- Composer（PHP 包管理工具）
+- **Document Format Conversion** — Quickly convert Markdown documents to high-quality PDF files
+- **Batch Processing** — Convert entire directories of Markdown files in one pass
+- **Chinese Language Support** — Full support for CJK characters, typesetting, and font embedding
+- **Cross-Platform Compatibility** — Works on Windows, macOS, and Linux
+- **Flexible Integration** — Offers CLI, API, and Include (PHP library) modes to suit different use cases
 
-**可选依赖（根据使用的生成器）：**
+---
 
-- **Dompdf**（默认）：无需额外依赖，纯 PHP 实现
-- **wkhtmltopdf**：需要安装外部二进制程序
+## 2. Features
 
-### 3.2 如何安装
+### 2.1 Feature Highlights
 
-#### 步骤 1：克隆或下载项目
+| Feature | Description |
+|---------|-------------|
+| ✅ **Dual Engine Support** | Built-in **Dompdf** (pure PHP) and **wkhtmltopdf** engines — choose the one that fits your environment |
+| ✅ **Full CJK Support** | Automatic font cache management with out-of-the-box Chinese rendering |
+| ✅ **Rich Configuration** | Customize page size (A4 / Letter / Legal), orientation (portrait / landscape), margins, and more |
+| ✅ **Image Handling** | Automatically resolves image paths in Markdown; supports relative paths, absolute paths, and external images (auto-embedded as base64 up to 5MB) |
+| ✅ **Smart File Naming** | Auto-renames output files to avoid overwrites (e.g., `file.pdf` → `file(1).pdf`) |
+| ✅ **Batch Conversion** | Convert all Markdown files in a directory recursively |
+| ✅ **Detailed Logging** | Comprehensive log output for debugging and auditing |
+| ✅ **GitHub-Flavored Styles** | Built-in GitHub Markdown CSS for beautiful PDF output |
+
+### 2.2 Interface Modes
+
+- **API** — HTTP interface, ideal for web application integration
+- **CLI** — Command-line tool, suitable for scripting and CI/CD pipelines
+- **Include** — Direct PHP library inclusion, best for deep integration
+
+---
+
+## 3. Installation
+
+### 3.1 Requirements
+
+**Core dependencies:**
+- PHP 7.2 or higher (with `mbstring` and `gd` extensions enabled)
+- [Composer](https://getcomposer.org/) (PHP dependency manager)
+
+> ⚠️ **PHP Extensions**: The `mbstring` and `gd` extensions are required for proper operation. Install them via your system package manager if they are not already enabled.
+
+**Optional dependencies (engine-specific):**
+
+| Engine | Requirements |
+|--------|-------------|
+| **Dompdf** (default) | No additional binaries — pure PHP implementation |
+| **wkhtmltopdf** | External binary must be installed on the system |
+
+### 3.2 Installation Steps
+
+#### Step 1: Clone or download the project
 
 ```bash
-git clone https://github.com/your-organization/markdown-convert-sprite.git
+git clone https://github.com/tiger-sprite/markdown-convert-sprite.git
 cd markdown-convert-sprite
 ```
 
-#### 步骤 2：安装 PHP 依赖
+#### Step 2: Copy system configuration
+
+Copy the development configuration template to `system/system.php` and adjust settings for your environment:
+
+```bash
+cp system/system.dev.php system/system.php
+```
+
+The file `system/system.php` is listed in `.gitignore` and will not be tracked by version control, so each deployment environment can maintain its own settings. Key configuration values you may want to customize:
+
+- `GA_DEBUG_LEVEL` — Log verbosity (1 = errors only, 2 = warnings, 3 = verbose)
+- `date_default_timezone_set` — Timezone setting
+- `GA_CACHE_DIR` — Cache directory path (if you need a non-default location)
+
+> See the full list of configurable constants in [`system/system.dev.php`](system/system.dev.php).
+
+#### Step 3: Install PHP dependencies
 
 ```bash
 composer install
 ```
 
-#### 步骤 3：设置目录权限
+#### Step 4: Create cache directories and set permissions
+
+The cache directory and its `fonts` subdirectory are required for operation. Create them if they do not already exist:
 
 ```bash
+mkdir -p cache/fonts
 chmod -R 777 cache/
 ```
 
-> **重要**：`cache/` 目录及其子目录必须对 Web 服务器用户和 CLI 用户都具有写入权限。
+> ⚠️ **Important**: The `cache/` directory (including `cache/fonts/`) must be writable by both the web server user and the CLI user. Both `cache/` and `cache/fonts/` are gitignored (per `.gitignore`), so they will not be committed to the repository.
 
-#### 步骤 4：安装 wkhtmltopdf（可选）
+#### Step 5: (Optional) Prepare Chinese font
 
-如果需要使用 wkhtmltopdf 生成器，请根据操作系统安装：
+For Chinese language support, place the **SimHei** font file (`simhei.ttf`) in the `assets/fonts/` directory. The system will automatically detect and use it for CJK text rendering.
 
-**Windows：**
-从 [wkhtmltopdf 官方网站](https://wkhtmltopdf.org/downloads.html) 下载安装程序，安装后即可使用。
+```
+assets/fonts/simhei.ttf
+```
 
-**macOS：**
+> If `simhei.ttf` is not provided, the system will fall back to system fonts. For best results with Chinese documents, especially under Dompdf, we recommend supplying this font file.
+
+#### Step 6: (Optional) Install wkhtmltopdf
+
+If you plan to use the wkhtmltopdf engine, install the binary for your operating system:
+
+**Windows:**
+Download the installer from the [wkhtmltopdf official website](https://wkhtmltopdf.org/downloads.html) and install it.
+
+**macOS:**
 ```bash
 brew install wkhtmltopdf
 ```
 
-**Linux：**
+**Linux:**
 
-CentOS/RHEL/Fedora：
+CentOS / RHEL / Fedora:
 ```bash
-# 安装 wkhtmltopdf
 sudo yum install -y wkhtmltopdf
-
-# 安装 Xvfb（服务器环境必需）
-sudo yum install -y xorg-x11-server-Xvfb
+sudo yum install -y xorg-x11-server-Xvfb   # Xvfb is required for headless environments
 ```
 
-Ubuntu/Debian：
+Ubuntu / Debian:
 ```bash
-# 安装 wkhtmltopdf
 sudo apt-get update
 sudo apt-get install -y wkhtmltopdf
-
-# 安装 Xvfb（服务器环境必需）
-sudo apt-get install -y xvfb
+sudo apt-get install -y xvfb                # Xvfb is required for headless environments
 ```
 
-> **Linux 特别说明**：  
-> 在 Linux 服务器环境（无图形界面）中，wkhtmltopdf 需要 X11 显示服务器。系统会自动检测环境并使用 `xvfb-run` 提供虚拟显示服务器。如果缺少 Xvfb，日志中会显示安装提示。桌面版 Linux（有图形界面）通常不需要额外依赖。
+> **Linux note**: In server environments without a graphical display, wkhtmltopdf requires a virtual X server. The system automatically detects the environment and uses `xvfb-run` when available. Desktop Linux (with a GUI) typically does not need extra dependencies.
 
-#### 步骤 5：验证安装
+#### Step 7: Verify installation
 
-创建测试文件 `test.php`：
+Create a test file (`test.php`):
+
 ```php
 <?php
 require_once 'php-bin/include.php';
 
-// 检查支持的 PDF 生成器
+// Check supported PDF generators
 $support = \GAConvert\ExportPDF\check_pdf_generator_support();
 print_r($support);
 
-// 测试转换
+// Test conversion
 \GAConvert\ExportPDF\markdown_to_pdf('# Hello World', 'test-output.pdf');
 echo "PDF generated successfully!\n";
 ```
 
-运行测试：
+Run the test:
+
 ```bash
 php test.php
 ```
 
 ---
 
-## 4. 快速使用
+## 4. Quick Start
 
-### 4.1 CLI 模式
+### Single file conversion via CLI
 
-CLI 模式提供了命令行工具，适合脚本自动化和批处理。
+```bash
+php php-bin/cli.php convert --input=document.md --output=document.pdf
+```
 
-#### 单文件转换
+### Single file conversion via Include
 
-**基本用法：**
+```php
+<?php
+require_once 'php-bin/include.php';
+\GAConvert\ExportPDF\markdown_file_to_pdf('document.md', 'document.pdf');
+```
+
+### Single file conversion via API
+
+```bash
+curl -X POST http://your-domain/php-bin/api.php \
+  -H "Content-Type: application/json" \
+  -d '{
+    "markdown": "# Hello World\n\nThis is a test.",
+    "output": "output.pdf"
+  }'
+```
+
+---
+
+## 5. Usage Modes
+
+### 5.1 CLI Mode
+
+The CLI tool (`php-bin/cli.php`) is suitable for scripting, automation, and CI/CD pipelines.
+
+#### Convert a single file
+
 ```bash
 php php-bin/cli.php convert --input=input.md --output=output.pdf
 ```
 
-**指定生成器：**
+**Specify the engine:**
+
 ```bash
-# 使用 Dompdf（默认）
+# Use Dompdf (default)
 php php-bin/cli.php convert --input=input.md --output=output.pdf --generator=dompdf
 
-# 使用 wkhtmltopdf
+# Use wkhtmltopdf
 php php-bin/cli.php convert --input=input.md --output=output.pdf --generator=wkhtmltopdf
 ```
 
-**自定义页面选项：**
+**Custom page options:**
+
 ```bash
 php php-bin/cli.php convert \
   --input=input.md \
@@ -190,64 +241,55 @@ php php-bin/cli.php convert \
   --margin=20
 ```
 
-**指定 wkhtmltopdf 二进制路径：**
+**Specify wkhtmltopdf binary path:**
+
 ```bash
 php php-bin/cli.php convert \
   --input=input.md \
   --output=output.pdf \
   --generator=wkhtmltopdf \
-  --binary="F:\soft\wkhtmltox\bin\wkhtmltopdf.exe"
+  --binary="/usr/local/bin/wkhtmltopdf"
 ```
 
-#### 批量转换
+#### Batch conversion
 
-**基本用法：**
-```bash
-php php-bin/cli.php batch --input=C:/markdown-files --output=C:/pdf-output
-```
-
-**指定生成器：**
 ```bash
 php php-bin/cli.php batch \
-  --input=C:/markdown-files \
-  --output=C:/pdf-output \
-  --generator=wkhtmltopdf
-```
-
-**完整示例：**
-```bash
-php php-bin/cli.php batch \
-  --input=C:/markdown-files \
-  --output=C:/pdf-output \
+  --input=/path/to/markdown-files \
+  --output=/path/to/pdf-output \
   --generator=dompdf \
   --format=A4 \
   --orientation=landscape
 ```
 
-#### 查看帮助
+#### Help
 
 ```bash
 php php-bin/cli.php help
 ```
 
-**可用参数：**
-- `--input=PATH`：输入 Markdown 文件或目录路径
-- `--output=PATH`：输出 PDF 文件或目录路径
-- `--generator=TYPE`：生成器类型（`dompdf` 或 `wkhtmltopdf`，默认 `dompdf`）
-- `--format=FORMAT`：页面格式（`A4`、`Letter`、`Legal` 等，默认 `A4`）
-- `--orientation=ORIENTATION`：页面方向（`portrait` 或 `landscape`，默认 `portrait`）
-- `--margin=MARGIN`：页面边距（毫米，默认 `20`）
-- `--binary=PATH`：wkhtmltopdf 二进制文件路径（仅 wkhtmltopdf）
+**Available CLI arguments:**
+
+| Argument | Description |
+|----------|-------------|
+| `--input=PATH` | Input Markdown file or directory path |
+| `--output=PATH` | Output PDF file or directory path |
+| `--generator=TYPE` | Engine type (`dompdf` or `wkhtmltopdf`, default: `dompdf`) |
+| `--format=FORMAT` | Page format (`A4`, `Letter`, `Legal`, etc.; default: `A4`) |
+| `--orientation=ORIENTATION` | Page orientation (`portrait` or `landscape`, default: `portrait`) |
+| `--margin=MARGIN` | Page margin in millimeters (default: `20`) |
+| `--binary=PATH` | Path to wkhtmltopdf binary (wkhtmltopdf engine only) |
 
 ---
 
-### 4.2 API 模式
+### 5.2 API Mode
 
-API 模式提供 HTTP 接口，适合 Web 应用集成。
+The API (`php-bin/api.php`) provides HTTP endpoints for web application integration.
 
-#### 从 Markdown 字符串生成 PDF
+#### Convert Markdown string to PDF
 
-**请求示例：**
+**Request:**
+
 ```bash
 POST http://your-domain/php-bin/api.php
 Content-Type: application/json
@@ -264,7 +306,8 @@ Content-Type: application/json
 }
 ```
 
-**响应示例（成功）：**
+**Response (success):**
+
 ```json
 {
   "success": true,
@@ -273,7 +316,8 @@ Content-Type: application/json
 }
 ```
 
-**响应示例（失败）：**
+**Response (failure):**
+
 ```json
 {
   "success": false,
@@ -281,35 +325,32 @@ Content-Type: application/json
 }
 ```
 
-#### 从 Markdown 文件生成 PDF
+#### Convert Markdown file to PDF
 
-**请求示例：**
 ```bash
 POST http://your-domain/php-bin/api.php
 Content-Type: application/json
 
 {
-  "input": "C:/markdown-files/document.md",
-  "output": "C:/pdf-output/document.pdf",
+  "input": "/path/to/document.md",
+  "output": "/path/to/document.pdf",
   "options": {
     "generator": "wkhtmltopdf",
-    "format": "Letter",
-    "binary": "F:/soft/wkhtmltox/bin/wkhtmltopdf.exe"
+    "format": "Letter"
   }
 }
 ```
 
-#### 批量转换
+#### Batch conversion
 
-**请求示例：**
 ```bash
 POST http://your-domain/php-bin/api.php
 Content-Type: application/json
 
 {
   "batch": true,
-  "input_dir": "C:/markdown-files",
-  "output_dir": "C:/pdf-output",
+  "input_dir": "/path/to/markdown-files",
+  "output_dir": "/path/to/pdf-output",
   "options": {
     "generator": "dompdf",
     "format": "A4"
@@ -317,31 +358,34 @@ Content-Type: application/json
 }
 ```
 
-**API 参数说明：**
-- `markdown`：Markdown 内容字符串（与 `input` 二选一）
-- `input`：输入 Markdown 文件路径（与 `markdown` 二选一）
-- `output`：输出 PDF 文件路径
-- `batch`：是否批量转换（`true` 或 `false`）
-- `input_dir`：批量转换输入目录（`batch=true` 时使用）
-- `output_dir`：批量转换输出目录（`batch=true` 时使用）
-- `options`：配置选项对象（可选）
+**API parameter reference:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `markdown` | string | Yes* | Markdown content string (mutually exclusive with `input`) |
+| `input` | string | Yes* | Path to Markdown file (mutually exclusive with `markdown`) |
+| `output` | string | Yes | Output PDF file path |
+| `batch` | bool | No | Enable batch mode (`true` / `false`) |
+| `input_dir` | string | If batch | Input directory for batch conversion |
+| `output_dir` | string | If batch | Output directory for batch conversion |
+| `options` | object | No | Configuration options (see below) |
 
 ---
 
-### 4.3 Include 模式
+### 5.3 Include Mode
 
-Include 模式允许直接在 PHP 代码中引入使用，适合深度集成。
+Include mode lets you use the library directly in your PHP code for deep integration.
 
-#### 从 Markdown 字符串生成 PDF
+#### Convert Markdown string to PDF
 
 ```php
 <?php
 require_once 'php-bin/include.php';
 
-// 基本用法
+// Basic usage
 \GAConvert\ExportPDF\markdown_to_pdf('# Hello World', 'output.pdf');
 
-// 带选项
+// With options
 \GAConvert\ExportPDF\markdown_to_pdf(
     '# Hello World\n\nThis is a **test**.',
     'output.pdf',
@@ -355,16 +399,16 @@ require_once 'php-bin/include.php';
 );
 ```
 
-#### 从 Markdown 文件生成 PDF
+#### Convert Markdown file to PDF
 
 ```php
 <?php
 require_once 'php-bin/include.php';
 
-// 基本用法
+// Basic usage
 \GAConvert\ExportPDF\markdown_file_to_pdf('input.md', 'output.pdf');
 
-// 使用 wkhtmltopdf
+// With wkhtmltopdf
 \GAConvert\ExportPDF\markdown_file_to_pdf(
     'input.md',
     'output.pdf',
@@ -377,19 +421,19 @@ require_once 'php-bin/include.php';
 );
 ```
 
-#### 批量转换
+#### Batch conversion
 
 ```php
 <?php
 require_once 'php-bin/include.php';
 
-// 基本用法
-\GAConvert\ExportPDF\batch_markdown_to_pdf('C:/markdown-files', 'C:/pdf-output');
+// Basic usage
+\GAConvert\ExportPDF\batch_markdown_to_pdf('/path/to/markdown-files', '/path/to/pdf-output');
 
-// 带选项
+// With options
 \GAConvert\ExportPDF\batch_markdown_to_pdf(
-    'C:/markdown-files',
-    'C:/pdf-output',
+    '/path/to/markdown-files',
+    '/path/to/pdf-output',
     [
         'generator' => 'dompdf',
         'format' => 'A4',
@@ -398,17 +442,16 @@ require_once 'php-bin/include.php';
 );
 ```
 
-#### 检查生成器支持
+#### Check engine availability
 
 ```php
 <?php
 require_once 'php-bin/include.php';
 
-// 检查系统支持的生成器
 $support = \GAConvert\ExportPDF\check_pdf_generator_support();
 
 print_r($support);
-// 输出示例：
+// Example output:
 // Array
 // (
 //     [dompdf] => Array
@@ -425,67 +468,117 @@ print_r($support);
 // )
 ```
 
-#### 可用函数列表
+---
 
-| 函数 | 说明 |
-|------|------|
-| `markdown_to_pdf($markdown, $outputPath, $options = [])` | 将 Markdown 字符串转换为 PDF |
-| `markdown_file_to_pdf($inputPath, $outputPath, $options = [])` | 将 Markdown 文件转换为 PDF |
-| `batch_markdown_to_pdf($inputDir, $outputDir, $options = [])` | 批量转换 Markdown 文件为 PDF |
-| `check_pdf_generator_support()` | 检查系统中支持的 PDF 生成器 |
+## 6. Configuration Options
 
-#### 配置选项参数
+### Available Functions (Include Mode)
 
-| 选项 | 类型 | 默认值 | 说明 |
-|------|------|--------|------|
-| `generator` | string | `'dompdf'` | 使用的生成器（`dompdf` 或 `wkhtmltopdf`） |
-| `format` | string | `'A4'` | 页面大小（`A4`、`Letter`、`Legal` 等） |
-| `orientation` | string | `'portrait'` | 页面方向（`portrait` 或 `landscape`） |
-| `margin` | int | `20` | 页面边距（毫米） |
-| `title` | string | `''` | 文档标题 |
-| `binary` | string | `''` | wkhtmltopdf 二进制文件路径（仅 wkhtmltopdf） |
+| Function | Description |
+|----------|-------------|
+| `markdown_to_pdf($markdown, $outputPath, $options = [])` | Convert Markdown string to PDF |
+| `markdown_file_to_pdf($inputPath, $outputPath, $options = [])` | Convert Markdown file to PDF |
+| `batch_markdown_to_pdf($inputDir, $outputDir, $options = [])` | Batch convert Markdown files to PDF |
+| `check_pdf_generator_support()` | Check available PDF generators on the system |
+
+### Options Reference
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `generator` | string | `'dompdf'` | PDF engine (`dompdf` or `wkhtmltopdf`) |
+| `format` | string | `'A4'` | Page size (`A4`, `Letter`, `Legal`, etc.) |
+| `orientation` | string | `'portrait'` | Page orientation (`portrait` or `landscape`) |
+| `margin` | int | `20` | Page margin in millimeters |
+| `title` | string | `''` | Document title |
+| `binary` | string | `''` | Path to wkhtmltopdf binary (wkhtmltopdf engine only) |
+
+### System Configuration
+
+The file `system/system.php` (copied from `system/system.dev.php`) defines the following constants:
+
+| Constant | Description |
+|----------|-------------|
+| `GA_PATH` | Project root path |
+| `GA_CACHE_DIR` | Cache directory path |
+| `GA_BIN_DIR` | Application binary directory |
+| `GA_CORE_DIR` | Core class directory |
+| `GA_COMPOSER_DIR` | Composer vendor directory |
+| `GA_UTILS_DIR` | Utilities directory |
+| `GA_PLUGINS_DIR` | Plugins directory |
+| `GA_3RDPARTY_DIR` | Third-party tools directory |
+| `GA_WEBNAME` | Application name |
+| `GA_DEBUG_LEVEL` | Log debug level (1 = errors only, 2 = warnings, 3 = verbose) |
+| `GA_CONVERT_VER` | Project semantic version (see [VERSION](VERSION)) |
+| `EBF_VER` | Underlying framework version (internal) |
 
 ---
 
-## 5. 常见问题
+## 7. FAQ & Troubleshooting
 
-### 中文显示为方框？
+### Chinese characters display as boxes?
 
-**Dompdf**：通常自动支持中文，如有问题请检查 `cache/fonts` 目录权限。
+- **Dompdf**: Chinese support is generally automatic. If characters appear as boxes, verify that `cache/fonts/` is writable and that a CJK font (e.g., `simhei.ttf`) is available in `assets/fonts/`.
+- **wkhtmltopdf**: Uses system fonts automatically. No additional configuration is typically needed.
 
-**wkhtmltopdf**：自动使用系统字体，通常无需额外配置。
+### Images are not showing in the PDF?
 
-### 图片不显示？
+- Verify that image paths are correct (relative and absolute paths are both supported)
+- Check that the source image files exist
+- External images are automatically converted to base64 data URIs (up to 5MB limit)
 
-- 确保图片路径正确（支持相对路径和绝对路径）
-- 检查图片文件是否存在
-- 外部图片会自动转换为 base64 嵌入（最大 5MB）
+### wkhtmltopdf fails on Linux with "cannot connect to X server"?
 
-### wkhtmltopdf 在 Linux 服务器报错？
+This error occurs on headless servers without a display server. Install Xvfb:
 
-**错误信息**：`wkhtmltopdf: cannot connect to X server`
-
-**解决方案**：安装 Xvfb
 ```bash
-# CentOS/RHEL
+# CentOS / RHEL
 sudo yum install -y xorg-x11-server-Xvfb
 
-# Ubuntu/Debian
+# Ubuntu / Debian
 sudo apt-get install -y xvfb
 ```
 
-系统会自动检测并使用 `xvfb-run`，无需手动配置。
+The system will automatically detect `xvfb-run` and use it when available.
 
-### 文件被覆盖了？
+### Will output files be overwritten?
 
-不会！系统会自动重命名避免覆盖：
-- `file.pdf` 已存在 → 生成 `file(1).pdf`
-- `file(1).pdf` 已存在 → 生成 `file(2).pdf`
-- 以此类推
+No. The system automatically renames output files to avoid overwriting:
+- `file.pdf` exists → generates `file(1).pdf`
+- `file(1).pdf` exists → generates `file(2).pdf`
+- And so on.
 
-### 如何查看详细日志？
+### How do I view detailed logs?
 
-日志文件位于：`cache/pdf-converter-YYYY-MM-DD.log`
+Log files are stored at: `cache/pdf-converter-YYYY-MM-DD.log`
+
+The verbosity is controlled by the `GA_DEBUG_LEVEL` setting in `system/system.php`:
+- Level 1: Fatal errors and conversion failures only
+- Level 2: Warnings + Level 1
+- Level 3: All conversion information + Levels 1 & 2
+
+### PHP extensions mbstring / gd are missing?
+
+Both `mbstring` and `gd` are required. Install them:
+
+```bash
+# Ubuntu / Debian
+sudo apt-get install -y php-mbstring php-gd
+
+# CentOS / RHEL
+sudo yum install -y php-mbstring php-gd
+
+# macOS (Homebrew)
+brew install php-mbstring php-gd
+```
+
+Restart your web server / PHP-FPM after installation.
 
 ---
 
+## 8. License
+
+This project is open-source software. Please refer to the [LICENSE](LICENSE) file for details.
+
+---
+
+*Made with ❤️ by adam ([tiger-sprite/markdown-convert-sprite](https://github.com/tiger-sprite/markdown-convert-sprite))*

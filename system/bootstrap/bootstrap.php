@@ -4,22 +4,23 @@ namespace system\bootstrap;
 ?>
 <?php
 /**
- * 业务初始化处理
- * 业务请求形式：模块+请求文件
- * 支持不限层级的业务路径
- * 请求URL其实就是目录+文件
+ * Business initialization handler
+ * Request format: module + request file
+ * Supports unlimited directory depth
+ * The request URL is essentially directory + file
  * $path
- * 为了安全，可以指定的目录，$url_router 会从$path的位置作为文件根目录。默认(null)时候从项目根目录起。但强烈不建议这么做
+ * For security, you can specify a base directory; $url_router will use $path as the file root.
+ * Default (null) starts from the project root, though this is strongly discouraged.
  *  
  * $url_router
- * api请求的路由地址，当然可以直接填写$_GET
+ * Route address for API requests; can directly pass $_GET
  * 
- * 示例
+ * Example
  *  policy/login/verify => policy/login/verify.php
  *  login/verify => login/verify.php
  *  policy/module/submodule/action => policy/module/submodule/action.php
  *
- * 容错策略
+ * Fallback strategy
  *  /policy/board/list?ga=1 => policy/board/list.php
  *  /policy/board/list/?ga=1 => policy/board/list.php
  *  /policy/board/list/&ga=1 => policy/board/list.php
@@ -33,7 +34,7 @@ class bootstrap
     {
         //var_dump($url_router);
         $file_info = self::file_info($url_router);
-        // 完整路径
+        // Full path
         $load_file = $path . $file_info;
         if (is_file($load_file) == false) {
             $res['code'] = 0;
@@ -47,85 +48,85 @@ class bootstrap
         return $res;
     }
     /**
-     * folder初始化
-     * 处理不限层级的路径
-     * 如果只有一层，视为是文件
-     * 如果有多层，最后一层视为文件，其余视为目录
-     * 只处理数字键的数组元素，忽略其他元素
+     * Folder initialization
+     * Process paths with unlimited depth
+     * If there is only one level, treat it as a file
+     * If there are multiple levels, treat the last as a file and the rest as directories
+     * Only process numerically-indexed array elements, ignore others
      *
-     * @param array $url_router 路径数组（通常是 $_GET 数组）
-     * @return string|false 处理后的路径字符串，失败返回false
+     * @param array $url_router Path array (usually $_GET array)
+     * @return string|false Processed path string, returns false on failure
      */
     private static function file_info($url_router)
     {
-        // 如果路径为空，返回false
+        // If path is empty, return false
         if (empty($url_router)) {
             return false;
         }
 
-        // 只获取数字键的数组元素，这些通常是路径部分
+        // Only get numerically-indexed elements, which are typically path segments
         $numeric_keys = array_filter(array_keys($url_router), 'is_int');
 
-        // 如果没有数字键，返回false
+        // If no numeric keys exist, return false
         if (empty($numeric_keys)) {
             return false;
         }
 
-        // 创建一个新数组来存储路径元素
+        // Create a new array to store path elements
         $url_routerElements = [];
 
-        // 按照键的顺序排序
+        // Sort by key order
         sort($numeric_keys);
 
-        // 只处理数字键的元素
+        // Only process numerically-indexed elements
         foreach ($numeric_keys as $key) {
             $value = $url_router[$key];
 
-            // 跳过非字符串元素和空字符串
+            // Skip non-string elements and empty strings
             if (!is_string($value) || trim($value) === '') {
                 continue;
             }
 
-            // 处理各种分隔符
+            // Process various delimiters
             $processedItem = $value;
 
-            // 处理问号（查询参数）
+            // Handle question mark (query parameters)
             if (strpos($processedItem, '?') !== false) {
                 $processedItem = explode('?', $processedItem)[0];
             }
 
-            // 处理井号（锚点）
+            // Handle hash (anchor)
             if (strpos($processedItem, '#') !== false) {
                 $processedItem = explode('#', $processedItem)[0];
             }
 
-            // 处理和号（查询参数）
+            // Handle ampersand (query parameters)
             if (strpos($processedItem, '&') !== false) {
                 $processedItem = explode('&', $processedItem)[0];
             }
 
-            // 处理斜杠（路径分隔符）
+            // Handle slash (path separator)
             if (substr($processedItem, -1) === '/') {
                 $processedItem = rtrim($processedItem, '/');
             }
 
-            // 如果处理后的项目不为空，则添加到路径元素中
+            // If the processed item is not empty, add it to path elements
             if (trim($processedItem) !== '') {
                 $url_routerElements[] = $processedItem;
             }
         }
 
-        // 如果处理后的路径为空，返回false
+        // If the processed path is empty, return false
         if (empty($url_routerElements)) {
             return false;
         }
 
-        // 如果只有一层，视为文件
+        // If there is only one level, treat as a file
         if (count($url_routerElements) == 1) {
             return "{$url_routerElements[0]}.php";
         }
 
-        // 处理多层路径：将最后一个元素作为文件，其余作为目录
+        // Handle multi-level paths: treat the last element as a file and the rest as directories
         $lastIndex = count($url_routerElements) - 1;
         $directories = array_slice($url_routerElements, 0, $lastIndex);
         $file = $url_routerElements[$lastIndex];

@@ -3,15 +3,15 @@
 /**
  * AbstractPDFGenerator.php
  *
- * PDF 生成器抽象类
+ * Abstract PDF Generator Class
  */
 
 namespace GAConvert\ExportPDF\module;
 
-// 加载系统配置
+// Load system configuration
 require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
 
-// 加载 Logger 类
+// Load Logger class
 require_once __DIR__ . '/../utils/Logger.php';
 require_once __DIR__ . '/../utils/RuntimeInitializer.php';
 
@@ -21,39 +21,39 @@ use GAConvert\ExportPDF\utils\RuntimeInitializer;
 abstract class AbstractPDFGenerator implements PDFGeneratorInterface
 {
     /**
-     * @var array 配置选项
+     * @var array Configuration options
      */
     protected $options;
 
     /**
-     * @var string 模板路径
+     * @var string Template path
      */
     protected $templatePath;
 
     /**
-     * @var string CSS 路径
+     * @var string CSS path
      */
     protected $cssPath;
 
     /**
-     * @var MarkdownParser Markdown 解析器
+     * @var MarkdownParser Markdown parser
      */
     protected $markdownParser;
 
     /**
-     * @var string 最终输出路径
+     * @var string Final output path
      */
     protected $finalOutputPath;
 
     /**
-     * @var string 路径验证消息
+     * @var string Path validation message
      */
     protected $pathValidationMessage;
 
     /**
-     * 构造函数
+     * Constructor
      *
-     * @param array $options 配置选项
+     * @param array $options Configuration options
      */
     public function __construct(array $options = [])
     {
@@ -74,10 +74,10 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 从 Markdown 生成 PDF
+     * Generate PDF from Markdown
      *
-     * @param array $data 包含 markdown, title, outputPath 的数组
-     * @return bool|string 成功时返回 true 或 PDF 内容，失败时返回 false
+     * @param array $data Array containing markdown, title, and outputPath
+     * @return bool|string Returns true or PDF content on success, false on failure
      */
     public function generateFromMarkdown(array $data)
     {
@@ -86,11 +86,11 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
         $outputPath = $data['outputPath'] ?? 'memory';
         $generatorType = get_class($this);
 
-        // 记录转换开始
+        // Log conversion start
         try {
             Logger::conversionStarted($inputInfo, $outputPath, $generatorType);
         } catch (\Exception $e) {
-            // 如果日志记录失败，不影响转换过程
+            // Do not interrupt the conversion process if logging fails
             error_log("Logger error: " . $e->getMessage());
         }
 
@@ -104,7 +104,7 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
         }
 
         try {
-            // 验证输出路径
+            // Validate output path
             if (isset($data['outputPath'])) {
                 $validationResult = $this->validateOutputPath($data['outputPath']);
                 if (!$validationResult['success']) {
@@ -114,12 +114,12 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                     ]);
                     return false;
                 }
-                // 更新为验证后的输出路径（可能已被重命名）
+                // Update to the validated output path (may have been renamed)
                 $data['outputPath'] = $validationResult['path'];
                 $this->finalOutputPath = $validationResult['path'];
                 $this->pathValidationMessage = $validationResult['message'];
 
-                // 如果路径被重命名，记录警告
+                // Log a warning if the path was renamed
                 if ($data['outputPath'] !== $outputPath) {
                     Logger::warning('Output path was renamed: ' . $validationResult['message'], [
                         'original' => $outputPath,
@@ -128,22 +128,22 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                 }
             }
 
-            // 解析 Markdown 为 HTML
+            // Parse Markdown into HTML
             $result = $this->markdownParser->parse($data['markdown']);
 
-            // 如果提供了输入文件路径，转换HTML中的相对图片路径为绝对路径
+            // If an input file path is provided, convert relative image paths in HTML to absolute paths
             if (isset($data['inputFile']) && file_exists($data['inputFile'])) {
                 $result['html'] = $this->convertRelativeImagePaths($result['html'], $data['inputFile']);
             }
 
-            // 生成 PDF
+            // Generate PDF
             $pdfResult = $this->generatePDF([
                 'html' => $result['html'],
                 'title' => $result['title'],
                 'outputPath' => $data['outputPath'] ?? null
             ]);
 
-            // 计算转换耗时
+            // Calculate conversion duration
             $duration = microtime(true) - $startTime;
 
             if ($pdfResult !== false) {
@@ -172,22 +172,22 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 验证输出路径
+     * Validate output path
      *
-     * @param string $outputPath 输出文件路径
-     * @return array 验证结果 ['success' => bool, 'message' => string, 'path' => string]
+     * @param string $outputPath Output file path
+     * @return array Validation result ['success' => bool, 'message' => string, 'path' => string]
      */
     protected function validateOutputPath(string $outputPath): array
     {
-        // 统一走 FileUtils::validateOutputPath，实现“智能重命名 (1).pdf、(2).pdf ...”
-        // 不再支持任何覆盖模式，所有入口行为保持一致
+        // Use FileUtils::validateOutputPath for unified "smart renaming (1).pdf, (2).pdf ..."
+        // No overwrite mode is supported; all entry points behave consistently
         return FileUtils::validateOutputPath($outputPath);
     }
 
     /**
-     * 获取最终输出路径
+     * Get the final output path
      *
-     * @return string|null 最终输出路径
+     * @return string|null The final output path
      */
     public function getFinalOutputPath(): ?string
     {
@@ -195,9 +195,9 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 获取路径验证消息
+     * Get the path validation message
      *
-     * @return string|null 路径验证消息
+     * @return string|null The path validation message
      */
     public function getPathValidationMessage(): ?string
     {
@@ -205,27 +205,27 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 准备 HTML 内容
+     * Prepare HTML content
      *
-     * @param string $html HTML 内容
-     * @param string $title 文档标题
-     * @return string 完整的 HTML 文档
+     * @param string $html HTML content
+     * @param string $title Document title
+     * @return string Complete HTML document
      */
     protected function prepareHtml(string $html, string $title): string
     {
-        // 读取模板
+        // Read template
         if (!file_exists($this->templatePath)) {
             throw new \RuntimeException("Template file not found: {$this->templatePath}");
         }
         $template = file_get_contents($this->templatePath);
 
-        // 读取 CSS
+        // Read CSS
         if (!file_exists($this->cssPath)) {
             throw new \RuntimeException("CSS file not found: {$this->cssPath}");
         }
         $css = file_get_contents($this->cssPath);
 
-        // 替换模板中的占位符
+        // Replace placeholders in the template
         return str_replace(
             ['{{title}}', '{{content}}', '{{styles}}'],
             [$title, $html, $css],
@@ -234,22 +234,22 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
     }
 
     /**
-     * 将HTML中的相对图片路径转换为可被 PDF 引擎正确访问的路径
+     * Convert relative image paths in HTML to paths accessible by PDF engines
      *
-     * 当前策略：
-     * 1. Markdown 中的相对路径（相对于 .md 文件所在目录）先解析为绝对文件路径
-     * 2. 如果图片位于项目根目录（GA_PATH）内：
-     *    - 使用 file:/// 形式的绝对路径，让 Dompdf / wkhtmltopdf 直接读取文件
-     * 3. 如果图片位于项目目录外（例如 C:\2\imgs 下）：
-     *    - 为避免 chroot 限制导致图片丢失，优先尝试将图片嵌入为 data:URI（base64）
+     * Current strategy:
+     * 1. Relative paths from Markdown (relative to the .md file directory) are first resolved to absolute file paths
+     * 2. If the image is within the project root (GA_PATH):
+     *    - Use a file:/// absolute path to allow Dompdf / wkhtmltopdf to read the file directly
+     * 3. If the image is outside the project directory (e.g., under C:\2\imgs):
+     *    - To avoid image loss due to chroot restrictions, first attempt to embed the image as a data:URI (base64)
      *
-     * 这样可以兼顾：
-     * - 项目内资源的直接访问效率
-     * - 外部 Markdown / 图片（例如批量转换 C:\2\*.md）的可见性
+     * This balances:
+     * - Efficient direct access for in-project resources
+     * - Visibility for external Markdown / images (e.g., batch converting C:\2\*.md)
      *
-     * @param string $html HTML内容
-     * @param string $markdownFilePath Markdown文件的路径
-     * @return string 转换后的HTML
+     * @param string $html HTML content
+     * @param string $markdownFilePath Path to the Markdown file
+     * @return string Converted HTML
      */
     protected function convertRelativeImagePaths(string $html, string $markdownFilePath): string
     {
@@ -258,13 +258,13 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
             return $html;
         }
 
-        // 获取Markdown文件所在目录
+        // Get the directory of the Markdown file
         $baseDir = dirname($markdownRealPath);
 
-        // 项目根目录（用于判断图片是否在 GA_PATH 内）
+        // Project root directory (used to determine if the image is within GA_PATH)
         $projectRoot = defined('GA_PATH') ? realpath(GA_PATH) : null;
 
-        // 使用正则表达式匹配所有img标签的src属性
+        // Use regex to match src attributes of all img tags
         $html = preg_replace_callback(
             '/<img\s+([^>]*\s+)?src=["\']([^"\']+)["\']([^>]*)>/i',
             function ($matches) use ($baseDir, $projectRoot) {
@@ -272,24 +272,24 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                 $srcPath = $matches[2];
                 $afterSrc = $matches[3] ?? '';
 
-                // 已经是 http(s)、data 或 file:// 的路径不做处理
+                // Skip paths that are already http(s), data, or file://
                 if (preg_match('/^(https?:\/\/|data:|file:\/\/)/i', $srcPath)) {
                     return '<img ' . $beforeSrc . 'src="' . $srcPath . '"' . $afterSrc . '>';
                 }
 
-                // 检查是否是绝对路径
+                // Check if the path is absolute
                 $isAbsolute = false;
                 if (DIRECTORY_SEPARATOR === '\\') {
-                    // Windows: 检查是否以驱动器字母开头或UNC路径
+                    // Windows: Check if it starts with a drive letter or is a UNC path
                     $isAbsolute = preg_match('/^[A-Z]:/i', $srcPath) || substr($srcPath, 0, 2) === '\\\\';
                 } else {
-                    // Unix/Linux: 检查是否以/开头
+                    // Unix/Linux: Check if it starts with /
                     $isAbsolute = substr($srcPath, 0, 1) === '/';
                 }
 
                 $absolutePath = $srcPath;
 
-                // 如果是相对路径，转换为绝对路径（相对于 Markdown 所在目录）
+                // If it is a relative path, resolve it to an absolute path (relative to the Markdown directory)
                 if (!$isAbsolute) {
                     $absolutePath = $baseDir . DIRECTORY_SEPARATOR . $srcPath;
                 }
@@ -297,7 +297,7 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                 $absoluteRealPath = realpath($absolutePath);
 
                 if ($absoluteRealPath && file_exists($absoluteRealPath)) {
-                    // 判断图片是否在项目根目录 GA_PATH 内
+                    // Determine if the image is within the project root GA_PATH
                     $insideProject = false;
                     if ($projectRoot) {
                         $projectRootLower = strtolower($projectRoot);
@@ -305,7 +305,7 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                         $insideProject = (strpos($imagePathLower, rtrim($projectRootLower, DIRECTORY_SEPARATOR)) === 0);
                     }
 
-                    // 对于项目内图片，保持 file:/// 形式，利用 Dompdf 的 chroot 直接访问
+                    // For in-project images, keep the file:/// format to leverage Dompdf's chroot for direct access
                     if ($insideProject) {
                         $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
 
@@ -314,15 +314,15 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                             'absolute' => $srcPath
                         ]);
                     } else {
-                        // 对于项目外图片（例如 C:\2 下的图片），优先尝试嵌入为 data:URI，
-                        // 避免 Dompdf 的 chroot 限制导致图片无法显示。
-                        $maxEmbedSize = 5 * 1024 * 1024; // 5MB 安全上限
+                        // For out-of-project images (e.g., under C:\2), prefer embedding as data:URI,
+                        // to avoid Dompdf's chroot restriction preventing image display.
+                        $maxEmbedSize = 5 * 1024 * 1024; // 5MB safety limit
                         $fileSize = @filesize($absoluteRealPath);
 
                         if ($fileSize !== false && $fileSize <= $maxEmbedSize) {
                             $imageData = @file_get_contents($absoluteRealPath);
                             if ($imageData !== false) {
-                                // 尝试获取 MIME 类型
+                                // Attempt to determine the MIME type
                                 $mime = null;
                                 if (function_exists('mime_content_type')) {
                                     $mime = @mime_content_type($absoluteRealPath) ?: null;
@@ -362,7 +362,7 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                                     'size' => $fileSize
                                 ]);
                             } else {
-                                // 读取失败时退回到 file:// 方案（可能会被 chroot 拦截）
+                                // Fall back to file:// scheme on read failure (may be blocked by chroot)
                                 $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
 
                                 Logger::warning("Failed to read image for embedding, fallback to file URI", [
@@ -370,7 +370,7 @@ abstract class AbstractPDFGenerator implements PDFGeneratorInterface
                                 ]);
                             }
                         } else {
-                            // 文件过大，不进行 base64 嵌入，退回到 file:// 方案
+                            // File too large for base64 embedding, fall back to file:// scheme
                             $srcPath = 'file:///' . str_replace('\\', '/', $absoluteRealPath);
 
                             Logger::info("Image too large for embedding, using file URI", [

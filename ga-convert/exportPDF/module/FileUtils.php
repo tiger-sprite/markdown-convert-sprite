@@ -2,7 +2,7 @@
 /**
  * FileUtils.php
  *
- * 文件操作工具类
+ * File operation utility class
  */
 
 namespace GAConvert\ExportPDF\module;
@@ -10,11 +10,11 @@ namespace GAConvert\ExportPDF\module;
 class FileUtils 
 {
     /**
-     * 智能重命名文件，类似Windows的重命名方式
-     * 如果文件已存在，会自动追加 (1), (2) 等
+     * Smart file renaming similar to Windows-style renaming
+     * Appends (1), (2), etc. if the file already exists
      *
-     * @param string $filePath 原始文件路径
-     * @return string 新的不冲突的文件路径
+     * @param string $filePath Original file path
+     * @return string New non-conflicting file path
      */
     public static function getUniqueFilePath(string $filePath): string 
     {
@@ -39,14 +39,14 @@ class FileUtils
     }
     
     /**
-     * 检查目录是否可写，如果不存在则尝试创建
+     * Check if a directory is writable, attempt to create it if it does not exist
      *
-     * @param string $directory 目录路径
-     * @return array 结果 ['success' => bool, 'message' => string, 'path' => string]
+     * @param string $directory Directory path
+     * @return array Result ['success' => bool, 'message' => string, 'path' => string]
      */
     public static function ensureWritableDirectory(string $directory): array 
     {
-        // 如果目录不存在，尝试创建
+        // If the directory does not exist, try to create it
         if (!is_dir($directory)) {
             if (!@mkdir($directory, 0755, true)) {
                 return [
@@ -57,7 +57,7 @@ class FileUtils
             }
         }
         
-        // 检查目录是否可写
+        // Check if the directory is writable
         if (!is_writable($directory)) {
             return [
                 'success' => false,
@@ -74,22 +74,22 @@ class FileUtils
     }
     
     /**
-     * 确保输出文件的路径有效，目录可写
+     * Ensure the output file path is valid and the directory is writable
      *
-     * @param string $outputPath 输出文件路径
-     * @return array 结果 ['success' => bool, 'message' => string, 'path' => string]
+     * @param string $outputPath Output file path
+     * @return array Result ['success' => bool, 'message' => string, 'path' => string]
      */
     public static function validateOutputPath(string $outputPath): array 
     {
         $directory = dirname($outputPath);
         
-        // 检查目录是否可写
+        // Check if the directory is writable
         $dirResult = self::ensureWritableDirectory($directory);
         if (!$dirResult['success']) {
             return $dirResult;
         }
         
-        // 检查文件是否已存在，如果存在则重命名
+        // Check if the file already exists; rename if so
         if (file_exists($outputPath)) {
             $newPath = self::getUniqueFilePath($outputPath);
             return [
@@ -105,4 +105,4 @@ class FileUtils
             'path' => $outputPath
         ];
     }
-} 
+}

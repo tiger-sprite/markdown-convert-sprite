@@ -2,18 +2,18 @@
 /**
  * include.php
  *
- * 简单的包含文件，提供基本函数接口
+ * Simple include file providing basic function interfaces
  */
 
 namespace GAConvert\ExportPDF;
 
-// 加载系统配置
+// Load system configuration
 require_once __DIR__ . '/../system/system.php';
 
 use Exception;
 use GAConvert\ExportPDF\Controller\APIController;
 
-// 加载自动加载器
+// Load autoloader
 $autoloadPaths = [
     GA_COMPOSER_DIR . 'autoload.php',
     GA_PATH . 'vendor/autoload.php',
@@ -28,18 +28,18 @@ foreach ($autoloadPaths as $autoloadPath) {
     }
 }
 
-// 检查自动加载器是否加载成功
+// Check if autoloader loaded successfully
 if (!class_exists('GAConvert\\ExportPDF\\Controller\\APIController')) {
     throw new Exception('Autoloader not found or classes not loaded correctly. Please run composer install.');
 }
 
 /**
- * 简单的统一接口处理函数
+ * Simple unified interface handler
  *
- * @param string $action 操作类型
- * @param array $params 参数
- * @return mixed 处理结果
- * @throws Exception 如果发生错误
+ * @param string $action Action type
+ * @param array $params Parameters
+ * @return mixed Processing result
+ * @throws Exception If an error occurs
  */
 function exportpdf_process($action, array $params = []) {
     $controller = new APIController();
@@ -54,7 +54,7 @@ function exportpdf_process($action, array $params = []) {
 }
 
 /**
- * 将Markdown转换为PDF的快捷函数
+ * Quick function to convert Markdown to PDF
  */
 function markdown_to_pdf($markdown, $outputPath = null, array $options = []) {
     return exportpdf_process('convert', [
@@ -65,7 +65,7 @@ function markdown_to_pdf($markdown, $outputPath = null, array $options = []) {
 }
 
 /**
- * 将Markdown文件转换为PDF的快捷函数
+ * Quick function to convert a Markdown file to PDF
  */
 function markdown_file_to_pdf($inputPath, $outputPath = null, array $options = []) {
     return exportpdf_process('convert_file', [
@@ -76,7 +76,7 @@ function markdown_file_to_pdf($inputPath, $outputPath = null, array $options = [
 }
 
 /**
- * 批量转换Markdown文件的快捷函数
+ * Quick function to batch convert Markdown files
  */
 function batch_markdown_to_pdf($inputDir, $outputDir = null, array $options = []) {
     return exportpdf_process('batch_convert', [
@@ -87,14 +87,14 @@ function batch_markdown_to_pdf($inputDir, $outputDir = null, array $options = []
 }
 
 /**
- * 检查PDF生成器支持的快捷函数
+ * Quick function to check PDF generator support
  */
 function check_pdf_generator_support() {
     return exportpdf_process('check_support', []);
 }
 
 /**
- * 将Markdown转换为HTML的快捷函数
+ * Quick function to convert Markdown to HTML
  */
 function markdown_to_html($markdown) {
     return exportpdf_process('markdown_to_html', ['markdown' => $markdown]);

@@ -3,80 +3,80 @@
 /**
  * Logger.php
  *
- * ExportPDF模块日志管理器 - 统一的日志记录工具
+ * ExportPDF module log manager - Unified logging utility
  *
- * 功能概述：
- * 提供ExportPDF模块专用的日志记录功能，基于Monolog库实现。
- * 支持分级日志记录，根据系统配置的调试级别自动调整日志详细程度。
+ * Overview:
+ * Provides ExportPDF module-specific logging functionality, built on the Monolog library.
+ * Supports tiered logging, automatically adjusting verbosity based on the system-configured debug level.
  *
- * 日志级别系统：
- * - 级别1: 只记录致命错误和转换失败
- * - 级别2: 记录警告信息 + 级别1内容
- * - 级别3: 记录所有转换信息 + 级别1+2内容
+ * Log Level System:
+ * - Level 1: Fatal errors and conversion failures only
+ * - Level 2: Warnings + Level 1 content
+ * - Level 3: All conversion info + Level 1+2 content
  *
- * 特色功能：
- * - 自动根据GA_DEBUG_LEVEL常量调整日志级别
- * - 提供转换过程专用的日志方法
- * - 单例模式确保日志记录器的一致性
- * - 支持结构化日志记录（上下文信息）
+ * Features:
+ * - Automatically adjusts log level based on the GA_DEBUG_LEVEL constant
+ * - Provides dedicated log methods for the conversion process
+ * - Singleton pattern ensures logger consistency
+ * - Supports structured logging (context information)
  *
- * 日志文件：
- * - 文件名: pdf-converter-YYYY-MM-DD.log
- * - 位置: cache/目录
- * - 保留: 30个历史文件
+ * Log Files:
+ * - File name: pdf-converter-YYYY-MM-DD.log
+ * - Location: cache/ directory
+ * - Retention: 30 historical files
  *
- * 使用示例：
+ * Usage Examples:
  * ```php
- * // 记录转换开始
+ * // Log conversion start
  * Logger::conversionStarted('input.md', 'output.pdf', 'DompdfGenerator');
  *
- * // 记录警告
+ * // Log a warning
  * Logger::warning('Font cache not ready', ['font' => 'simhei']);
  *
- * // 记录转换成功
+ * // Log conversion success
  * Logger::conversionSucceeded('input.md', 'output.pdf', 1.23);
  *
- * // 记录致命错误
+ * // Log a fatal error
  * Logger::fatal('PDF generation failed', ['error' => $exception->getMessage()]);
  * ```
  *
  * @package GAConvert\ExportPDF\utils
- * @author tiger
+ * @author adam
  * @version 1.0.0
  * @since 1.0.0
  */
 
 namespace GAConvert\ExportPDF\utils;
 
-// 加载系统配置
+// Load system configuration
 require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
 
-// 加载 LogManager 类
+// Load LogManager class
 require_once dirname(dirname(dirname(__DIR__))) . '/plugins/monolog/LogManager.class.php';
 
 use Plugins\Monolog\LogManager;
 
 /**
- * 日志管理器工厂类
+ * Logger Manager Factory Class
  */
 class Logger
 {
     /**
-     * @var LogManager|null 日志管理器实例
+     * @var LogManager|null Logger manager instance
      */
     private static $instance = null;
 
     /**
-     * @var array 调试级别对应的 Monolog 级别映射
+     * @var array Debug level to Monolog level mapping
      */
     private static $levelMapping = [
-        1 => 'error',    // 只记录致命错误和转码失败
-        2 => 'warning',  // 记录警告 + 1级内容
-        3 => 'info'      // 记录所有转码信息 + 1+2级内容
+        1 => 'error',    // Log fatal errors and conversion failures only
+        2 => 'warning',  // Log warnings + level 1 content
+        3 => 'info'      // Log all conversion info + level 1+2 content
     ];
 
     /**
-     * 安全执行日志写入；失败时降级到 error_log，不中断主流程
+     * Safely execute log writes; fall back to error_log on failure without interrupting the main flow
      */
     private static function safeWrite(callable $callback, string $fallbackMessage, array $context = []): void
     {
@@ -89,7 +89,7 @@ class Logger
     }
 
     /**
-     * 获取日志管理器实例（单例模式）
+     * Get the logger manager instance (singleton pattern)
      *
      * @return LogManager
      */
@@ -100,11 +100,11 @@ class Logger
             $monologLevel = self::$levelMapping[$debugLevel] ?? 'warning';
 
             self::$instance = new LogManager(
-                'pdf-converter',           // 日志记录器名称
-                'pdf-converter.log',       // 日志文件名
-                $monologLevel,             // 日志级别
-                false,                     // 不分离日志文件
-                30                         // 保留30个日志文件
+                'pdf-converter',           // Logger name
+                'pdf-converter.log',       // Log file name
+                $monologLevel,             // Log level
+                false,                     // Do not split log files
+                30                         // Retain 30 log files
             );
         }
 
@@ -112,10 +112,10 @@ class Logger
     }
 
     /**
-     * 记录致命错误（级别1）
+     * Log a fatal error (Level 1)
      *
-     * @param string $message 错误消息
-     * @param array $context 上下文信息
+     * @param string $message Error message
+     * @param array $context Context information
      */
     public static function fatal(string $message, array $context = []): void
     {
@@ -128,10 +128,10 @@ class Logger
     }
 
     /**
-     * 记录转码失败（级别1）
+     * Log a conversion failure (Level 1)
      *
-     * @param string $message 错误消息
-     * @param array $context 上下文信息
+     * @param string $message Error message
+     * @param array $context Context information
      */
     public static function conversionFailed(string $message, array $context = []): void
     {
@@ -145,10 +145,10 @@ class Logger
     }
 
     /**
-     * 记录警告信息（级别2）
+     * Log a warning message (Level 2)
      *
-     * @param string $message 警告消息
-     * @param array $context 上下文信息
+     * @param string $message Warning message
+     * @param array $context Context information
      */
     public static function warning(string $message, array $context = []): void
     {
@@ -161,12 +161,12 @@ class Logger
     }
 
     /**
-     * 记录转码开始信息（级别3）
+     * Log conversion start info (Level 3)
      *
-     * @param string $inputFile 输入文件
-     * @param string $outputFile 输出文件
-     * @param string $generator 生成器类型
-     * @param array $context 上下文信息
+     * @param string $inputFile Input file
+     * @param string $outputFile Output file
+     * @param string $generator Generator type
+     * @param array $context Context information
      */
     public static function conversionStarted(string $inputFile, string $outputFile, string $generator, array $context = []): void
     {
@@ -180,12 +180,12 @@ class Logger
     }
 
     /**
-     * 记录转码成功信息（级别3）
+     * Log conversion success info (Level 3)
      *
-     * @param string $inputFile 输入文件
-     * @param string $outputFile 输出文件
-     * @param float $duration 转换耗时（秒）
-     * @param array $context 上下文信息
+     * @param string $inputFile Input file
+     * @param string $outputFile Output file
+     * @param float $duration Conversion duration (seconds)
+     * @param array $context Context information
      */
     public static function conversionSucceeded(string $inputFile, string $outputFile, float $duration = 0, array $context = []): void
     {
@@ -202,10 +202,10 @@ class Logger
     }
 
     /**
-     * 记录一般信息（级别3）
+     * Log general info (Level 3)
      *
-     * @param string $message 信息消息
-     * @param array $context 上下文信息
+     * @param string $message Info message
+     * @param array $context Context information
      */
     public static function info(string $message, array $context = []): void
     {
@@ -218,10 +218,10 @@ class Logger
     }
 
     /**
-     * 记录调试信息（级别3）
+     * Log debug info (Level 3)
      *
-     * @param string $message 调试消息
-     * @param array $context 上下文信息
+     * @param string $message Debug message
+     * @param array $context Context information
      */
     public static function debug(string $message, array $context = []): void
     {
@@ -234,7 +234,7 @@ class Logger
     }
 
     /**
-     * 获取当前调试级别
+     * Get the current debug level
      *
      * @return int
      */
@@ -244,7 +244,7 @@ class Logger
     }
 
     /**
-     * 获取调试级别描述
+     * Get the debug level description
      *
      * @return string
      */

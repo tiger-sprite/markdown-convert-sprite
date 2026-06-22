@@ -3,35 +3,35 @@
 /**
  * DompdfGenerator.php
  *
- * DOMPDF PDF生成器 - ExportPDF模块的核心组件
+ * DOMPDF PDF Generator - Core component of the ExportPDF module
  *
- * 功能概述：
- * - 使用DOMPDF库将HTML内容转换为PDF文档（纯PHP实现，无需外部依赖）
- * - 支持中文字体自动检测、注册和缓存管理
- * - 提供强化的字体预热机制，解决首次转换中文乱码问题
- * - 支持复杂HTML结构和CSS样式渲染
- * - 提供表格优化和HTML结构修复功能
+ * Features:
+ * - Converts HTML content to PDF documents using the DOMPDF library (pure PHP, no external dependencies)
+ * - Supports automatic Chinese font detection, registration, and cache management
+ * - Provides enhanced font warmup mechanism to prevent garbled Chinese characters on first conversion
+ * - Supports complex HTML structures and CSS style rendering
+ * - Provides table optimization and HTML structure repair functionality
  *
- * 字体支持特性：
- * - 优先使用SimHei黑体（经过验证的稳定中文字体）
- * - 自动从assets/fonts目录加载字体文件
- * - 支持系统字体回退机制
- * - 强化的字体缓存预热和验证机制
- * - 字体子集化支持，控制PDF文件大小
+ * Font support features:
+ * - Prefers SimHei (a verified stable Chinese font)
+ * - Automatically loads font files from the assets/fonts directory
+ * - Supports system font fallback mechanism
+ * - Enhanced font cache warmup and validation mechanism
+ * - Font subsetting support to control PDF file size
  *
- * 核心解决方案：
- * - 多层字体缓存预热：通过多次迭代渲染确保字体缓存完整
- * - 内部缓存清理机制：清除DomPDF内部字体缓存避免状态不一致
- * - Dompdf实例重建：确保使用最新的字体配置
- * - 综合字体预加载：在实际转换前进行字体预热
+ * Core solutions:
+ * - Multi-layer font cache warmup: ensures complete font cache through iterative rendering
+ * - Internal cache clearing: clears DomPDF internal font cache to avoid state inconsistency
+ * - Dompdf instance recreation: ensures the latest font configuration is used
+ * - Comprehensive font preloading: performs font warmup before actual conversion
  *
- * 使用示例：
+ * Usage examples:
  * ```php
- * // 基本使用
+ * // Basic usage
  * $generator = new DompdfGenerator(['format' => 'A4', 'orientation' => 'portrait']);
  * $success = $generator->convertFile('input.md', 'output.pdf');
  *
- * // 高级配置
+ * // Advanced configuration
  * $options = [
  *     'format' => 'A4',
  *     'orientation' => 'landscape',
@@ -40,21 +40,21 @@
  * ];
  * $generator = new DompdfGenerator($options);
  * $result = $generator->generatePDF([
- *     'html' => '<h1>测试文档</h1><p>中文内容测试</p>',
- *     'title' => '测试PDF',
+ *     'html' => '<h1>Test Document</h1><p>Chinese content test</p>',
+ *     'title' => 'Test PDF',
  *     'outputPath' => 'output.pdf'
  * ]);
  * ```
  *
  * @package GAConvert\ExportPDF\module
- * @author tiger
+ * @author adam
  * @version 1.0.0
  * @since 1.0.0
  */
 
 namespace GAConvert\ExportPDF\module;
 
-// 加载系统配置
+// Load system configuration
 require_once dirname(dirname(dirname(__DIR__))) . '/system/system.php';
 
 use GAConvert\ExportPDF\utils\Logger;
@@ -62,55 +62,55 @@ use GAConvert\ExportPDF\utils\Logger;
 class DompdfGenerator extends AbstractPDFGenerator
 {
     /**
-     * @var \Dompdf\Dompdf Dompdf核心实例
+     * @var \Dompdf\Dompdf Core Dompdf instance
      *
-     * 用于执行HTML到PDF的转换操作。
-     * 该实例在初始化时会配置字体目录、缓存设置等关键参数。
+     * Used to perform HTML to PDF conversion operations.
+     * This instance is initialized with font directories, cache settings, and other key parameters.
      */
     private $dompdf;
 
     /**
-     * @var \Dompdf\Options Dompdf配置选项对象
+     * @var \Dompdf\Options Dompdf configuration options
      *
-     * 包含所有DOMPDF的配置参数，如：
-     * - 字体目录和缓存设置
-     * - HTML5解析器启用状态
-     * - 字体子集化配置
-     * - 安全相关设置（PHP代码执行、远程资源访问等）
+     * Contains all DOMPDF configuration parameters, such as:
+     * - Font directory and cache settings
+     * - HTML5 parser enabled status
+     * - Font subsetting configuration
+     * - Security-related settings (PHP code execution, remote resource access, etc.)
      */
     private $dompdfOptions;
 
     /**
-     * @var string|null 当前使用的中文字体名称
+     * @var string|null Currently used Chinese font name
      *
-     * 存储成功注册并验证的中文字体名称（如'simhei'）。
-     * 该字体会用于所有中文内容的渲染。
-     * null表示尚未检测到可用的中文字体。
+     * Stores the successfully registered and verified Chinese font name (e.g., 'simhei').
+     * This font is used for rendering all Chinese content.
+     * null indicates no available Chinese font has been detected yet.
      */
     private $usedChineseFont = null;
 
     /**
-     * 构造函数 - 初始化DOMPDF生成器
+     * Constructor - Initializes the DOMPDF generator
      *
-     * 创建DompdfGenerator实例并进行必要的初始化配置。
-     * 会自动检测和注册中文字体，建立字体缓存机制。
+     * Creates a DompdfGenerator instance and performs necessary initialization.
+     * Automatically detects and registers Chinese fonts, establishing the font cache mechanism.
      *
-     * @param array $options 配置选项数组，支持以下参数：
-     *   - format: 页面格式 (默认: 'A4')
-     *   - orientation: 页面方向 (默认: 'portrait', 可选: 'landscape')
-     *   - margin: 页边距 [top, right, bottom, left] (默认: [10, 10, 10, 10])
-     *   - font_dir: 自定义字体目录路径 (默认: cache/fonts)
-     *   - dompdf_options: DOMPDF特定选项数组
-     *   - simplified_mode: 简化模式 (强制启用，避免字体嵌入问题)
+     * @param array $options Configuration options array, supports the following parameters:
+     *   - format: Page format (default: 'A4')
+     *   - orientation: Page orientation (default: 'portrait', optional: 'landscape')
+     *   - margin: Page margins [top, right, bottom, left] (default: [10, 10, 10, 10])
+     *   - font_dir: Custom font directory path (default: cache/fonts)
+     *   - dompdf_options: DOMPDF-specific options array
+     *   - simplified_mode: Simplified mode (forced enabled to avoid font embedding issues)
      *
-     * @throws \Exception 当DOMPDF库不可用时抛出异常
+     * @throws \Exception Throws an exception when the DOMPDF library is unavailable
      *
      * @example
      * ```php
-     * // 基本使用
+     * // Basic usage
      * $generator = new DompdfGenerator();
      *
-     * // 自定义配置
+     * // Custom configuration
      * $generator = new DompdfGenerator([
      *     'format' => 'A4',
      *     'orientation' => 'landscape',
@@ -121,56 +121,56 @@ class DompdfGenerator extends AbstractPDFGenerator
      */
     public function __construct(array $options = [])
     {
-        // 对于Dompdf生成器，始终启用简化模式，避免字体嵌入相关问题
+        // For the Dompdf generator, always enable simplified mode to avoid font embedding issues
         $options['simplified_mode'] = true;
 
         parent::__construct($options);
 
-        // 检查 Dompdf 是否可用
+        // Check if Dompdf is available
         if ($this->isSupported()) {
             $this->initDompdf();
         }
     }
 
     /**
-     * 从HTML生成PDF - 核心转换方法
+     * Generate PDF from HTML - Core conversion method
      *
-     * 这是DompdfGenerator的核心方法，负责将HTML内容转换为PDF文档。
-     * 包含完整的字体预处理、HTML优化和PDF生成流程。
+     * This is the core method of DompdfGenerator, responsible for converting HTML content to PDF documents.
+     * Includes full font preprocessing, HTML optimization, and PDF generation workflow.
      *
-     * 处理流程：
-     * 1. 验证输入参数和环境支持
-     * 2. 设置执行时间限制（5分钟）
-     * 3. 预处理HTML（表格优化、CSS修复）
-     * 4. 添加中文字体样式和编码声明
-     * 5. 执行字体预加载（解决首次转换乱码问题）
-     * 6. 加载HTML到DOMPDF并设置页面参数
-     * 7. 渲染PDF并输出到文件或返回内容
+     * Processing flow:
+     * 1. Validate input parameters and environment support
+     * 2. Set execution time limit (5 minutes)
+     * 3. Preprocess HTML (table optimization, CSS fixes)
+     * 4. Add Chinese font styles and encoding declarations
+     * 5. Execute font preloading (prevents garbled characters on first conversion)
+     * 6. Load HTML into DOMPDF and set page parameters
+     * 7. Render PDF and output to file or return content
      *
-     * @param array $data 转换参数数组，包含以下字段：
-     *   - html (string, 必需): 要转换的HTML内容
-     *   - title (string, 可选): PDF文档标题
-     *   - outputPath (string, 可选): 输出文件路径，如果不提供则返回PDF内容
+     * @param array $data Conversion parameters array, containing the following fields:
+     *   - html (string, required): HTML content to convert
+     *   - title (string, optional): PDF document title
+     *   - outputPath (string, optional): Output file path, if not provided returns PDF content
      *
-     * @return bool|string 转换结果：
-     *   - 当提供outputPath时：成功返回true，失败返回false
-     *   - 当不提供outputPath时：成功返回PDF二进制内容，失败返回false
+     * @return bool|string Conversion result:
+     *   - When outputPath is provided: returns true on success, false on failure
+     *   - When outputPath is not provided: returns PDF binary content on success, false on failure
      *
-     * @throws \RuntimeException 当无法创建输出目录或写入文件时抛出异常
+     * @throws \RuntimeException When unable to create output directory or write file
      *
      * @example
      * ```php
-     * // 保存到文件
+     * // Save to file
      * $result = $generator->generatePDF([
-     *     'html' => '<h1>测试文档</h1><p>中文内容</p>',
-     *     'title' => '测试PDF',
+     *     'html' => '<h1>Test Document</h1><p>Chinese content</p>',
+     *     'title' => 'Test PDF',
      *     'outputPath' => 'output.pdf'
      * ]);
      *
-     * // 获取PDF内容
+     * // Get PDF content
      * $pdfContent = $generator->generatePDF([
-     *     'html' => '<h1>测试文档</h1><p>中文内容</p>',
-     *     'title' => '测试PDF'
+     *     'html' => '<h1>Test Document</h1><p>Chinese content</p>',
+     *     'title' => 'Test PDF'
      * ]);
      * ```
      */
@@ -185,69 +185,69 @@ class DompdfGenerator extends AbstractPDFGenerator
         }
 
         try {
-            // 设置最大执行时间避免超时
+            // Set maximum execution time to avoid timeout
             $originalTimeout = ini_get('max_execution_time');
-            set_time_limit(300); // 设置为5分钟
+            set_time_limit(300); // Set to 5 minutes
 
-            // 预处理 HTML，修复表格问题
+            // Preprocess HTML, fix table issues
             $html = $this->preprocessHtml($data['html']);
 
-            // 准备 HTML，处理中文字体
+            // Prepare HTML, handle Chinese fonts
             $html = $this->prepareHtml(
                 $html,
                 $data['title'] ?? $this->options['title']
             );
 
-            // 强制指定文档编码
+            // Forcefully specify document encoding
             if (strpos($html, '<meta charset') === false && strpos($html, 'Content-Type') === false) {
                 $html = preg_replace('/<head>/i', '<head><meta charset="UTF-8">', $html);
             }
 
-            // 使用简化版的字体样式（不嵌入字体）
+            // Use simplified font styles (without embedding fonts)
             $html = $this->addSimplifiedChineseFontStyles($html);
 
-            // 为 Dompdf 设置页面边距，避免内容紧贴纸张边缘导致右侧被裁剪
+            // Set page margins for Dompdf to prevent content from being clipped on the right edge
             $html = $this->addPageMarginStyles($html);
 
-            // 如果是首次使用字体，进行字体预加载
+            // Perform font preloading on first use
             $this->ensureFontPreloaded($html);
 
-            // 加载 HTML，确保正确的编码
+            // Load HTML with correct encoding
             $this->dompdf->loadHtml($html, 'UTF-8');
 
-            // 设置纸张大小和方向
+            // Set paper size and orientation
             $this->dompdf->setPaper($this->options['format'], $this->options['orientation']);
 
-            // 渲染 PDF
+            // Render PDF
             $this->dompdf->render();
 
-            // 恢复原始超时设置
+            // Restore original timeout setting
             set_time_limit($originalTimeout);
 
-            // 输出 PDF
+            // Output PDF
             if (isset($data['outputPath'])) {
-                // 将相对路径转换为绝对路径
+                // Convert relative path to absolute path
                 $outputPath = $this->getAbsolutePath($data['outputPath']);
 
-                // 确保目录存在
+                // Ensure directory exists
                 $outputDir = dirname($outputPath);
                 if (!is_dir($outputDir)) {
                     if (!mkdir($outputDir, 0755, true) && !is_dir($outputDir)) {
-                        throw new \RuntimeException("无法创建目录: " . $outputDir);
+                        throw new \RuntimeException("Unable to create directory: " . $outputDir);
                     }
                 }
 
-                // 保存到文件
+                // Save to file
                 $pdfContent = $this->dompdf->output();
                 $bytes = file_put_contents($outputPath, $pdfContent);
 
                 if ($bytes === false) {
-                    throw new \RuntimeException("无法写入文件: " . $outputPath);
+                    throw new \RuntimeException("Unable to write file: " . $outputPath);
                 }
 
                 return true;
             } else {
-                // 返回 PDF 内容
+                // Return PDF content
                 return $this->dompdf->output();
             }
         } catch (\Exception $e) {
@@ -256,29 +256,29 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 将相对路径转换为绝对路径
+     * Convert relative path to absolute path
      *
-     * @param string $path 输入路径
-     * @return string 绝对路径
+     * @param string $path Input path
+     * @return string Absolute path
      */
     private function getAbsolutePath(string $path): string
     {
         $path = $this->fixPath($path);
 
-        // 如果已经是绝对路径，直接返回
+        // If already an absolute path, return directly
         if ($this->isAbsolutePath($path)) {
             return $path;
         }
 
-        // 获取当前工作目录
+        // Get current working directory
         $cwd = getcwd();
         if ($cwd === false) {
             $cwd = dirname(dirname(dirname(__DIR__)));
         }
 
-        // 组合路径，但避免在Windows系统上重复驱动器号
+        // Combine path, but avoid duplicate drive letters on Windows
         if (DIRECTORY_SEPARATOR === '\\' && preg_match('/^[A-Z]:/i', $cwd) && !preg_match('/^[A-Z]:/i', $path)) {
-            // Windows下处理相对路径，确保不重复添加驱动器
+            // Handle relative paths on Windows, ensure no duplicate drive letter
             $absolutePath = $cwd . DIRECTORY_SEPARATOR . $path;
         } else {
             $absolutePath = $path;
@@ -288,34 +288,34 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 判断路径是否为绝对路径
+     * Check if path is an absolute path
      *
-     * @param string $path 路径
-     * @return bool 是否为绝对路径
+     * @param string $path Path
+     * @return bool Whether it is an absolute path
      */
     private function isAbsolutePath(string $path): bool
     {
-        // Windows路径判断
+        // Windows path detection
         if (DIRECTORY_SEPARATOR === '\\') {
             return (strlen($path) > 1 && preg_match('/^[A-Z]:/i', $path)) || substr($path, 0, 2) === '\\\\';
         }
 
-        // Unix路径判断
+        // Unix path detection
         return $path[0] === '/';
     }
 
     /**
-     * 规范化路径
+     * Normalize path
      *
-     * @param string $path 路径
-     * @return string 规范化后的路径
+     * @param string $path Path
+     * @return string Normalized path
      */
     private function normalizePath(string $path): string
     {
-        // 替换所有反斜杠为正斜杠
+        // Replace all backslashes with forward slashes
         $path = str_replace('\\', '/', $path);
 
-        // 分割路径
+        // Split path
         $parts = explode('/', $path);
         $absolutes = [];
 
@@ -331,21 +331,21 @@ class DompdfGenerator extends AbstractPDFGenerator
             }
         }
 
-        // 重新组合路径
+        // Recombine path
         $path = implode('/', $absolutes);
 
-        // 添加驱动器前缀（Windows）
+        // Add drive prefix (Windows)
         if (preg_match('/^[A-Z]:(.*)/', $parts[0], $matches)) {
             $path = $parts[0] . '/' . $path;
         } else if (substr($path, 0, 2) === '//') {
-            // UNC路径
+            // UNC path
             $path = '//' . $path;
         } else if ($path[0] !== '/') {
-            // 添加根路径标识
+            // Add root path indicator
             $path = '/' . $path;
         }
 
-        // 转换回系统分隔符
+        // Convert back to system separator
         $path = str_replace('/', DIRECTORY_SEPARATOR, $path);
 
         return $path;
@@ -354,9 +354,9 @@ class DompdfGenerator extends AbstractPDFGenerator
 
 
     /**
-     * 检查环境是否支持 Dompdf
+     * Check if the environment supports Dompdf
      *
-     * @return bool 环境是否支持
+     * @return bool Whether the environment supports it
      */
     public function isSupported(): bool
     {
@@ -364,73 +364,73 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 初始化 Dompdf
+     * Initialize Dompdf
      */
     private function initDompdf(): void
     {
         try {
-            // 创建 Dompdf 选项
+            // Create Dompdf options
             $this->dompdfOptions = new \Dompdf\Options();
             $this->dompdfOptions->set('isHtml5ParserEnabled', true);
             $this->dompdfOptions->set('isPhpEnabled', false);
             $this->dompdfOptions->set('isRemoteEnabled', true);
 
-            // 启用 UTF-8 支持，并使用 print 媒体类型，
-            // 这样 assets/css/github.css 中的 @media print 样式
-            // （例如将 .markdown-body 的 max-width 设为 100%）
-            // 会在生成 PDF 时生效，避免右侧内容被裁剪
+            // Enable UTF-8 support and use the print media type,
+            // so that @media print styles in assets/css/github.css
+            // (e.g., setting .markdown-body max-width to 100%)
+            // take effect when generating PDF, preventing right-side content from being clipped
             $this->dompdfOptions->set('defaultMediaType', 'print');
-            // 重新启用字体子集化以减小PDF文件大小
+            // Re-enable font subsetting to reduce PDF file size
             $this->dompdfOptions->set('isFontSubsettingEnabled', true);
             $this->dompdfOptions->set('tempDir', sys_get_temp_dir());
-            // 允许访问整个项目目录下的本地资源（包括 assets/fonts 中的字体），
-            // 同时保留 Dompdf 自身的 rootDir 作为额外的安全根目录
+            // Allow access to local resources in the entire project directory (including fonts in assets/fonts),
+            // while retaining Dompdf's own rootDir as an additional security root directory
             $this->dompdfOptions->set('chroot', GA_PATH);
 
-            // 设置字体缓存相关选项
+            // Set font cache related options
             $this->dompdfOptions->set('fontHeightRatio', 1.1);
             $this->dompdfOptions->set('isJavascriptEnabled', false);
 
-            // 尝试增加内存限制到512M (可能会受到服务器配置限制)
+            // Attempt to increase memory limit to 512M (may be limited by server configuration)
             ini_set('memory_limit', '512M');
 
-            // 设置字体工作目录 - 使用 cache/fonts 存放生成的字体文件
+            // Set font working directory - use cache/fonts to store generated font files
             $fontDir = $this->options['font_dir'] ?? GA_CACHE_DIR . 'fonts';
             $fontDir = $this->fixPath($fontDir);
             if (!is_dir($fontDir)) {
-                // 创建目录时使用 777 权限确保 CLI 和 Web 都能正常写入
+                // Use 777 permissions when creating directory to ensure both CLI and web can write
                 mkdir($fontDir, 0777, true);
-                // 在某些系统上，mkdir 可能不会设置正确的权限，所以再次确保
+                // On some systems, mkdir may not set the correct permissions, so ensure again
                 chmod($fontDir, 0777);
             }
             $this->dompdfOptions->setFontDir($fontDir);
 
-            // 设置字体缓存目录 - 与字体目录相同
+            // Set font cache directory - same as font directory
             $fontCache = $fontDir;
             $this->dompdfOptions->setFontCache($fontCache);
 
-            // 创建 Dompdf 实例
+            // Create Dompdf instance
             $this->dompdf = new \Dompdf\Dompdf($this->dompdfOptions);
 
-            // 注册字体并确保缓存建立
+            // Register fonts and ensure cache is established
             $this->ensureFontCacheReady();
 
-            // 设置默认字体，优先使用成功注册的中文字体
+            // Set default font, prefer successfully registered Chinese font
             if ($this->usedChineseFont) {
                 $this->dompdfOptions->set('defaultFont', $this->usedChineseFont);
             } else {
-                // 如果没找到中文字体，使用默认
+                // If no Chinese font found, use default
                 $this->dompdfOptions->set('defaultFont', 'DejaVu Sans');
             }
 
-            // 设置自定义选项
+            // Set custom options
             if (isset($this->options['dompdf_options']) && is_array($this->options['dompdf_options'])) {
                 foreach ($this->options['dompdf_options'] as $key => $value) {
                     $this->dompdfOptions->set($key, $value);
                 }
             }
         } catch (\Exception $e) {
-            // 捕获异常但不记录日志
+            // Catch exception but do not log
         }
     }
 
@@ -439,14 +439,14 @@ class DompdfGenerator extends AbstractPDFGenerator
 
 
     /**
-     * 添加简化版的中文字体样式（不嵌入字体，仅声明字体族）
+     * Add simplified Chinese font styles (without embedding fonts, only declare font families)
      *
-     * @param string $html 原始HTML
-     * @return string 处理后的HTML
+     * @param string $html Original HTML
+     * @return string Processed HTML
      */
     private function addSimplifiedChineseFontStyles(string $html): string
     {
-        // 使用通用中文字体族，不嵌入字体，并添加表格样式
+        // Use common Chinese font families, without embedding fonts, and add table styles
         $fontStyle = "<style>
             body, p, div, span, h1, h2, h3, h4, h5, h6, table, td, th, ul, ol, li, dl, dt, dd, pre, code, blockquote {
                 font-family: 'Microsoft YaHei', 'SimHei', 'SimSun', 'NSimSun', 'FangSong', 'STFangsong',
@@ -454,7 +454,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                              sans-serif !important;
             }
 
-            /* 表格样式优化，避免 DomPDF 问题 */
+            /* Table style optimization to avoid DomPDF issues */
             table {
                 border-collapse: separate !important;
                 border-spacing: 0 !important;
@@ -479,7 +479,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 font-weight: bold !important;
             }
 
-            /* 确保表格内容不会溢出 */
+            /* Ensure table content does not overflow */
             table.dompdf-table td,
             table.dompdf-table th {
                 word-wrap: break-word !important;
@@ -488,15 +488,15 @@ class DompdfGenerator extends AbstractPDFGenerator
             }
         </style>";
 
-        // 插入到HTML的head部分
+        // Insert into the head section of HTML
         if (strpos($html, '</head>') !== false) {
             $html = str_replace('</head>', $fontStyle . '</head>', $html);
         } else {
-            // 如果没有</head>标签，尝试在开头添加完整的head标签
+            // If there is no </head> tag, try adding a complete head tag at the beginning
             if (strpos($html, '<html') !== false && strpos($html, '<head>') === false) {
                 $html = preg_replace('/(<html[^>]*>)/i', '$1<head>' . $fontStyle . '</head>', $html);
             } else {
-                // 如果没有html标签，添加基本HTML结构
+                // If there is no html tag, add basic HTML structure
                 $html = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\">" . $fontStyle . "</head><body>" . $html . "</body></html>";
             }
         }
@@ -505,8 +505,7 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     *  e7 bd ae Dompdf  e7 9a 84 e9 a1 b5 e9 a1 be e8 bf 93 e5 8f 00 ef bc 9a @page  a0 a1 aeb 46 ef bc 8c
-     *  e6 8c b5 e7 94 a8 e5 8f a3 e6 af a2 12 e9 a1 b5 e8 be 93 e5 8f 02 ef bc 8c e7 94 a8 e9 a1 b5 e5 8f b3 e5 82 00 e7 94 a8 e5 8f a3 e8 bf 87 e9 a6 b5 e5 8f 00
+     * Set page margins for Dompdf via @page CSS rule to prevent content from being clipped on the right edge
      */
     private function addPageMarginStyles(string $html): string
     {
@@ -531,24 +530,24 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 修复路径，确保路径格式正确并适用于当前平台
+     * Fix path, ensure path format is correct and suitable for the current platform
      *
-     * @param string $path 需要修复的路径
-     * @return string 修复后的路径
+     * @param string $path Path to fix
+     * @return string Fixed path
      */
     private function fixPath(string $path): string
     {
-        // 统一替换所有正斜杠为当前系统的目录分隔符
+        // Replace all forward slashes with the current system's directory separator
         $path = str_replace('/', DIRECTORY_SEPARATOR, $path);
 
-        // 在Windows系统上修复驱动器字母问题
+        // Fix drive letter issues on Windows systems
         if (DIRECTORY_SEPARATOR === '\\') {
-            // 修复缺少冒号的Windows驱动器字母格式 (比如 F\path 变成 F:\path)
+            // Fix missing colon in Windows drive letter format (e.g., F\path becomes F:\path)
             if (preg_match('/^([A-Za-z])\\\\/', $path) && strpos($path, ':') === false) {
                 $path = substr($path, 0, 1) . ':' . substr($path, 1);
             }
 
-            // 确保路径使用正确的目录分隔符
+            // Ensure path uses the correct directory separator
             $path = str_replace('/', '\\', $path);
         }
 
@@ -556,60 +555,60 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 预处理 HTML，修复表格和其他 DomPDF 兼容性问题
+     * Preprocess HTML, fix table and other DomPDF compatibility issues
      *
-     * @param string $html 原始 HTML
-     * @return string 处理后的 HTML
+     * @param string $html Original HTML
+     * @return string Processed HTML
      */
     private function preprocessHtml(string $html): string
     {
-        // 由于 DomPDF 2.0 在处理表格时存在严重 bug，我们将表格转换为简单格式
+        // Since DomPDF 2.0 has serious bugs when processing tables, convert tables to simple format
         $html = $this->convertTablesToSimpleFormat($html);
 
-        // 移除可能导致问题的 CSS 属性
+        // Remove CSS properties that may cause issues
         $html = $this->removeProblematicCss($html);
 
         return $html;
     }
 
     /**
-     * 将表格转换为简单格式，避免 DomPDF 的表格 bug
+     * Convert tables to simple format to avoid DomPDF table bugs
      *
-     * @param string $html 原始 HTML
-     * @return string 处理后的 HTML
+     * @param string $html Original HTML
+     * @return string Processed HTML
      */
     private function convertTablesToSimpleFormat(string $html): string
     {
-        // 使用正则表达式查找并替换表格
+        // Use regex to find and replace tables
         return preg_replace_callback('/<table[^>]*>(.*?)<\/table>/s', function ($matches) {
             return $this->convertSingleTableToSimpleFormat($matches[0]);
         }, $html);
     }
 
     /**
-     * 将单个表格转换为简单的 div 格式
+     * Convert a single table to simple div format
      *
-     * @param string $tableHtml 表格 HTML
-     * @return string 转换后的 HTML
+     * @param string $tableHtml Table HTML
+     * @return string Converted HTML
      */
     private function convertSingleTableToSimpleFormat(string $tableHtml): string
     {
-        // 使用 DOMDocument 解析表格
+        // Parse the table using DOMDocument
         $dom = new \DOMDocument('1.0', 'UTF-8');
         libxml_use_internal_errors(true);
 
-        // 包装表格以便正确解析
+        // Wrap table for proper parsing
         $wrappedHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' . $tableHtml . '</body></html>';
         $dom->loadHTML($wrappedHtml, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
 
         $table = $dom->getElementsByTagName('table')->item(0);
         if (!$table) {
-            return $tableHtml; // 如果解析失败，返回原始内容
+            return $tableHtml; // If parsing fails, return original content
         }
 
         $result = '<div class="table-container" style="margin: 15px 0; border: 1px solid #ddd; padding: 10px;">';
 
-        // 查找所有行
+        // Find all rows
         $xpath = new \DOMXPath($dom);
         $rows = $xpath->query('.//tr', $table);
 
@@ -647,33 +646,33 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 修复表格结构，确保符合 DomPDF 的要求
+     * Fix table structure to meet DomPDF requirements
      *
-     * @param string $html 原始 HTML
-     * @return string 修复后的 HTML
+     * @param string $html Original HTML
+     * @return string Fixed HTML
      */
     private function fixTableStructure(string $html): string
     {
-        // 使用 DOMDocument 来正确处理 HTML 结构
+        // Use DOMDocument to properly handle HTML structure
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $dom->preserveWhiteSpace = false;
         $dom->formatOutput = true;
 
-        // 抑制 HTML 解析警告
+        // Suppress HTML parsing warnings
         libxml_use_internal_errors(true);
 
-        // 加载 HTML，添加必要的编码声明
+        // Load HTML with necessary encoding declaration
         $htmlWithEncoding = '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body>' . $html . '</body></html>';
         $dom->loadHTML($htmlWithEncoding, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
 
-        // 查找所有表格
+        // Find all tables
         $tables = $dom->getElementsByTagName('table');
 
         foreach ($tables as $table) {
             $this->fixSingleTable($table);
         }
 
-        // 获取 body 内容
+        // Get body content
         $body = $dom->getElementsByTagName('body')->item(0);
         if ($body) {
             $result = '';
@@ -683,23 +682,23 @@ class DompdfGenerator extends AbstractPDFGenerator
             return $result;
         }
 
-        // 如果处理失败，返回原始 HTML
+        // If processing fails, return original HTML
         return $html;
     }
 
     /**
-     * 修复单个表格的结构
+     * Fix structure of a single table
      *
-     * @param \DOMElement $table 表格元素
+     * @param \DOMElement $table Table element
      */
     private function fixSingleTable(\DOMElement $table): void
     {
         $dom = $table->ownerDocument;
 
-        // 确保表格有 tbody
+        // Ensure table has tbody
         $tbody = null;
 
-        // 查找现有的 tbody
+        // Find existing tbody
         foreach ($table->childNodes as $child) {
             if ($child->nodeType === XML_ELEMENT_NODE) {
                 if ($child->nodeName === 'tbody') {
@@ -709,11 +708,11 @@ class DompdfGenerator extends AbstractPDFGenerator
             }
         }
 
-        // 如果没有 tbody，创建一个
+        // If no tbody, create one
         if (!$tbody) {
             $tbody = $dom->createElement('tbody');
 
-            // 将所有直接的 tr 元素移动到 tbody 中
+            // Move all direct tr elements into tbody
             $trs = [];
             foreach ($table->childNodes as $child) {
                 if ($child->nodeType === XML_ELEMENT_NODE && $child->nodeName === 'tr') {
@@ -729,10 +728,10 @@ class DompdfGenerator extends AbstractPDFGenerator
             $table->appendChild($tbody);
         }
 
-        // 确保每个 tr 都有足够的 td/th
+        // Ensure each tr has enough td/th
         $this->normalizeTableRows($table);
 
-        // 添加表格样式类
+        // Add table style class
         $class = $table->getAttribute('class');
         if (empty($class)) {
             $table->setAttribute('class', 'dompdf-table');
@@ -742,9 +741,9 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 标准化表格行，确保每行都有相同数量的单元格
+     * Normalize table rows, ensuring each row has the same number of cells
      *
-     * @param \DOMElement $table 表格元素
+     * @param \DOMElement $table Table element
      */
     private function normalizeTableRows(\DOMElement $table): void
     {
@@ -752,7 +751,7 @@ class DompdfGenerator extends AbstractPDFGenerator
         $maxCols = 0;
         $rows = [];
 
-        // 收集所有行并计算最大列数
+        // Collect all rows and calculate the maximum column count
         $xpath = new \DOMXPath($dom);
         $trNodes = $xpath->query('.//tr', $table);
 
@@ -772,7 +771,7 @@ class DompdfGenerator extends AbstractPDFGenerator
             $rows[] = ['tr' => $tr, 'cols' => $cols];
         }
 
-        // 为列数不足的行添加空单元格
+        // Add empty cells to rows with insufficient columns
         foreach ($rows as $rowData) {
             $tr = $rowData['tr'];
             $currentCols = $rowData['cols'];
@@ -781,7 +780,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 $cellsToAdd = $maxCols - $currentCols;
                 $isHeaderRow = false;
 
-                // 检查是否是表头行
+                // Check if it is a header row
                 foreach ($tr->childNodes as $cell) {
                     if ($cell->nodeType === XML_ELEMENT_NODE && $cell->nodeName === 'th') {
                         $isHeaderRow = true;
@@ -800,14 +799,14 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 简化表格样式，移除 DomPDF 不支持的复杂样式
+     * Simplify table styles, removing complex styles not supported by DomPDF
      *
-     * @param string $html 原始 HTML
-     * @return string 处理后的 HTML
+     * @param string $html Original HTML
+     * @return string Processed HTML
      */
     private function simplifyTableStyles(string $html): string
     {
-        // 移除复杂的 CSS 选择器和属性
+        // Remove complex CSS selectors and properties
         $html = preg_replace('/style\s*=\s*["\'][^"\']*border-collapse[^"\']*["\']/', '', $html);
         $html = preg_replace('/style\s*=\s*["\'][^"\']*table-layout[^"\']*["\']/', '', $html);
 
@@ -815,14 +814,14 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 移除可能导致 DomPDF 问题的 CSS 属性
+     * Remove CSS properties that may cause DomPDF issues
      *
-     * @param string $html 原始 HTML
-     * @return string 处理后的 HTML
+     * @param string $html Original HTML
+     * @return string Processed HTML
      */
     private function removeProblematicCss(string $html): string
     {
-        // 移除可能导致问题的 CSS 属性
+        // Remove CSS properties that may cause issues
         $problematicProperties = [
             'transform',
             'transition',
@@ -842,8 +841,8 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 确保字体缓存已准备就绪
-     * 在转换前检查并建立字体缓存，避免初次使用时的中文乱码问题
+     * Ensure font cache is ready
+     * Check and establish font cache before conversion to avoid garbled Chinese characters on first use
      */
     private function ensureFontCacheReady(): void
     {
@@ -853,7 +852,7 @@ class DompdfGenerator extends AbstractPDFGenerator
         }
         $fontDir = $this->fixPath($fontDir);
 
-        // 检查是否已有字体缓存
+        // Check if font cache already exists
         if ($this->isFontCacheReady($fontDir)) {
             Logger::info("Font cache already exists, loading existing fonts");
             $this->loadExistingFonts();
@@ -862,21 +861,21 @@ class DompdfGenerator extends AbstractPDFGenerator
 
         Logger::info("Font cache not ready, initializing fonts...");
 
-        // 注册字体并建立缓存
+        // Register fonts and establish cache
         $this->registerFonts();
 
-        // 如果成功注册了字体，进行预热处理
+        // If a font was successfully registered, perform warmup
         if ($this->usedChineseFont) {
             $this->warmupFontCache();
         }
     }
 
     /**
-     * 检查字体缓存是否已准备就绪
+     * Check if font cache is ready
      */
     private function isFontCacheReady(string $fontDir): bool
     {
-        // 检查关键文件是否存在
+        // Check if key files exist
         $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
 
         if (!file_exists($installedFontsFile)) {
@@ -884,20 +883,20 @@ class DompdfGenerator extends AbstractPDFGenerator
             return false;
         }
 
-        // 检查 installed-fonts.json 内容
+        // Check installed-fonts.json content
         $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
         if (!isset($installedFonts['simhei'])) {
             Logger::info("simhei font not found in installed-fonts.json, cache not ready");
             return false;
         }
 
-        // 检查 installed-fonts.json 中的路径是否有效
-        // 如果路径是绝对路径但文件不存在，说明项目目录已改变，需要重新生成
+        // Check if paths in installed-fonts.json are valid
+        // If the path is absolute but the file does not exist, the project directory has changed and needs regeneration
         $needRegenerate = false;
         foreach ($installedFonts['simhei'] as $variant => $path) {
-            // 如果是绝对路径（包含盘符或以 / 开头）
+            // If it is an absolute path (contains drive letter or starts with /)
             if (preg_match('/^[A-Za-z]:/', $path) || strpos($path, '/') === 0) {
-                // 检查文件是否存在（需要添加扩展名）
+                // Check if file exists (need to add extension)
                 $possibleExtensions = ['', '.ttf', '.ufm'];
                 $fileExists = false;
                 foreach ($possibleExtensions as $ext) {
@@ -920,12 +919,12 @@ class DompdfGenerator extends AbstractPDFGenerator
 
         if ($needRegenerate) {
             Logger::info("installed-fonts.json contains invalid paths, deleting and will regenerate");
-            // 删除无效的缓存文件，让系统重新生成
+            // Delete invalid cache file, let the system regenerate
             @unlink($installedFontsFile);
             return false;
         }
 
-        // 检查是否有中文字体的所有必要缓存文件
+        // Check if all necessary cache files for Chinese font exist
         $requiredFiles = [
             'simhei_normal_*.ufm',
             'simhei_normal_*.ttf',
@@ -946,7 +945,7 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 加载现有的字体配置
+     * Load existing font configuration
      */
     private function loadExistingFonts(): void
     {
@@ -956,7 +955,7 @@ class DompdfGenerator extends AbstractPDFGenerator
         }
         $fontDir = $this->fixPath($fontDir);
 
-        // 检查已安装的字体
+        // Check installed fonts
         $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
         if (file_exists($installedFontsFile)) {
             $installedFonts = json_decode(file_get_contents($installedFontsFile), true);
@@ -968,8 +967,8 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 预热字体缓存
-     * 通过多次渲染包含各种中文字符的测试文档来确保字体缓存完全建立
+     * Warm up font cache
+     * Ensures complete font cache by repeatedly rendering test documents containing various Chinese characters
      */
     private function warmupFontCache(): void
     {
@@ -981,7 +980,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 $fontDir = $fontDir[0];
             }
 
-            // 创建包含更全面中文字符的测试HTML，确保字体度量文件完整生成
+            // Create test HTML with comprehensive Chinese characters to ensure complete font metric file generation
             $testHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8">
                 <style>
                     body { font-family: ' . $this->usedChineseFont . ', serif; }
@@ -1000,27 +999,27 @@ class DompdfGenerator extends AbstractPDFGenerator
                 </div>
                 </body></html>';
 
-            // 多次渲染以确保字体缓存完全建立
+            // Render multiple times to ensure font cache is fully established
             for ($i = 0; $i < 5; $i++) {
                 Logger::info("Font cache warmup iteration " . ($i + 1));
 
-                // 创建新的 Dompdf 实例进行预热
+                // Create new Dompdf instance for warmup
                 $tempDompdf = new \Dompdf\Dompdf($this->dompdfOptions);
                 $tempDompdf->loadHtml($testHtml);
                 $tempDompdf->setPaper('A4', 'portrait');
                 $tempDompdf->render();
 
-                // 强制保存字体缓存
+                // Force save font cache
                 $this->forceFontCacheSave($tempDompdf);
 
-                // 等待字体缓存文件写入
-                usleep(300000); // 0.3秒
+                // Wait for font cache file writing
+                usleep(300000); // 0.3 seconds
 
-                // 验证字体缓存文件是否已生成
+                // Verify if font cache files have been generated
                 if ($this->validateFontCacheFiles($fontDir)) {
                     Logger::info("Font cache files validated successfully after iteration " . ($i + 1));
 
-                    // 额外进行一次验证渲染
+                    // Perform an additional verification render
                     $verifyDompdf = new \Dompdf\Dompdf($this->dompdfOptions);
                     $verifyDompdf->loadHtml($testHtml);
                     $verifyDompdf->setPaper('A4', 'portrait');
@@ -1031,7 +1030,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 }
             }
 
-            // 最终验证
+            // Final validation
             if (!$this->validateFontCacheFiles($fontDir)) {
                 Logger::warning("Font cache files validation failed after warmup");
             } else {
@@ -1045,18 +1044,18 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 强制保存字体缓存
+     * Force save font cache
      */
     private function forceFontCacheSave(\Dompdf\Dompdf $dompdf): void
     {
         try {
-            // 获取字体度量对象
+            // Get font metrics object
             $fontMetrics = $dompdf->getFontMetrics();
 
-            // 强制保存字体家族缓存
+            // Force save font family cache
             $fontMetrics->saveFontFamilies();
 
-            // 强制清除内部字体缓存，确保下次使用时重新加载
+            // Force clear internal font cache to ensure reload on next use
             $this->clearInternalFontCache($dompdf);
 
             Logger::info("Font cache forcibly saved and internal cache cleared");
@@ -1068,15 +1067,15 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 清除DomPDF内部字体缓存
+     * Clear DomPDF internal font cache
      */
     private function clearInternalFontCache(\Dompdf\Dompdf $dompdf): void
     {
         try {
-            // 获取Canvas对象
+            // Get Canvas object
             $canvas = $dompdf->getCanvas();
 
-            // 如果是CPDF canvas，清除其字体缓存
+            // If it is a CPDF canvas, clear its font cache
             if (method_exists($canvas, 'get_cpdf')) {
                 $cpdf = $canvas->get_cpdf();
                 if (is_object($cpdf) && property_exists($cpdf, 'fonts')) {
@@ -1085,7 +1084,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 }
             }
 
-            // 强制重新加载字体度量
+            // Force reload font metrics
             $fontMetrics = $dompdf->getFontMetrics();
             $fontMetrics->loadFontFamilies();
 
@@ -1098,12 +1097,12 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 验证字体缓存文件是否完整
+     * Validate font cache file integrity
      */
     private function validateFontCacheFiles(string $fontDir): bool
     {
         try {
-            // 检查必要的字体缓存文件
+            // Check necessary font cache files
             $requiredPatterns = [
                 'simhei_normal_*.ufm',
                 'simhei_normal_*.ufm.json'
@@ -1116,16 +1115,16 @@ class DompdfGenerator extends AbstractPDFGenerator
                     return false;
                 }
 
-                // 检查文件是否为空
+                // Check if files are empty
                 foreach ($files as $file) {
-                    if (filesize($file) < 100) { // 字体缓存文件应该有一定大小
+                    if (filesize($file) < 100) { // Font cache files should have a certain size
                         Logger::info("Font cache file too small: {$file}");
                         return false;
                     }
                 }
             }
 
-            // 检查 installed-fonts.json 文件
+            // Check installed-fonts.json file
             $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
             if (!file_exists($installedFontsFile)) {
                 Logger::info("installed-fonts.json not found");
@@ -1146,18 +1145,18 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 等待字体缓存文件生成
+     * Wait for font cache files to be generated
      */
     private function waitForFontCacheGeneration(string $fontFamily, string $fontDir): void
     {
-        $maxWaitTime = 5; // 最大等待5秒
-        $checkInterval = 0.1; // 每0.1秒检查一次
+        $maxWaitTime = 5; // Maximum wait of 5 seconds
+        $checkInterval = 0.1; // Check every 0.1 seconds
         $waited = 0;
 
         Logger::info("Waiting for font cache generation for {$fontFamily}...");
 
         while ($waited < $maxWaitTime) {
-            // 检查字体缓存文件是否已生成
+            // Check if font cache files have been generated
             $patterns = [
                 $fontFamily . '_normal_*.ufm',
                 $fontFamily . '_normal_*.ufm.json'
@@ -1171,7 +1170,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                     break;
                 }
 
-                // 检查文件大小
+                // Check file size
                 foreach ($files as $file) {
                     if (filesize($file) < 50) {
                         $allFilesExist = false;
@@ -1180,7 +1179,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 }
             }
 
-            // 同时检查 installed-fonts.json 文件
+            // Also check installed-fonts.json file
             $installedFontsFile = $fontDir . DIRECTORY_SEPARATOR . 'installed-fonts.json';
             if (!file_exists($installedFontsFile)) {
                 $allFilesExist = false;
@@ -1196,7 +1195,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 return;
             }
 
-            usleep($checkInterval * 1000000); // 转换为微秒
+            usleep($checkInterval * 1000000); // Convert to microseconds
             $waited += $checkInterval;
         }
 
@@ -1204,32 +1203,32 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 确保字体预加载
-     * 在实际转换前进行字体预加载，避免首次使用时的乱码问题
+     * Ensure font preloading
+     * Preload fonts before actual conversion to avoid garbled characters on first use
      */
     private function ensureFontPreloaded(string $html): void
     {
         if (!$this->usedChineseFont) {
-            return; // 没有中文字体，跳过
+            return; // No Chinese font, skip
         }
 
         try {
             Logger::info("Performing comprehensive font preload...");
 
-            // 强制重新创建 Dompdf 实例，确保使用最新的字体缓存
+            // Force recreate Dompdf instance to ensure latest font cache is used
             $this->recreateDompdfInstance();
 
-            // 创建一个包含实际内容样本的预加载HTML
+            // Create a preload HTML containing actual content samples
             $preloadHtml = $this->createPreloadHtml($html);
 
-            // 使用当前的 Dompdf 实例进行预加载（而不是临时实例）
+            // Use the current Dompdf instance for preloading (not a temporary instance)
             $this->dompdf->loadHtml($preloadHtml, 'UTF-8');
             $this->dompdf->setPaper($this->options['format'], $this->options['orientation']);
 
-            // 渲染但不输出，只是为了触发字体度量计算
+            // Render without output, just to trigger font metric calculation
             $this->dompdf->render();
 
-            // 重新创建 Dompdf 实例用于实际转换
+            // Recreate Dompdf instance for actual conversion
             $this->recreateDompdfInstance();
 
             Logger::info("Font preload completed successfully");
@@ -1237,25 +1236,25 @@ class DompdfGenerator extends AbstractPDFGenerator
             Logger::warning("Font preload failed, but continuing", [
                 'error' => $e->getMessage()
             ]);
-            // 如果预加载失败，确保重新创建实例
+            // If preloading fails, ensure instance is recreated
             $this->recreateDompdfInstance();
         }
     }
 
     /**
-     * 重新创建 Dompdf 实例
-     * 确保使用最新的字体缓存和配置
+     * Recreate Dompdf instance
+     * Ensures the latest font cache and configuration are used
      */
     private function recreateDompdfInstance(): void
     {
         try {
-            // 保存当前使用的字体
+            // Save the currently used font
             $currentFont = $this->usedChineseFont;
 
-            // 重新创建 Dompdf 实例
+            // Recreate Dompdf instance
             $this->dompdf = new \Dompdf\Dompdf($this->dompdfOptions);
 
-            // 恢复字体设置
+            // Restore font setting
             $this->usedChineseFont = $currentFont;
 
             Logger::info("Dompdf instance recreated successfully");
@@ -1267,14 +1266,14 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 创建用于字体预加载的HTML
+     * Create HTML for font preloading
      */
     private function createPreloadHtml(string $originalHtml): string
     {
-        // 提取原始HTML中的中文字符样本
+        // Extract Chinese character samples from original HTML
         $chineseChars = $this->extractChineseCharacters($originalHtml);
 
-        // 创建包含这些字符的简化HTML
+        // Create simplified HTML containing these characters
         $preloadHtml = '<!DOCTYPE html><html><head><meta charset="UTF-8">
             <style>
                 body { font-family: ' . $this->usedChineseFont . ', serif; font-size: 12pt; }
@@ -1292,24 +1291,24 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 从HTML中提取中文字符
+     * Extract Chinese characters from HTML
      */
     private function extractChineseCharacters(string $html): string
     {
-        // 移除HTML标签
+        // Remove HTML tags
         $text = strip_tags($html);
 
-        // 提取中文字符
+        // Extract Chinese characters
         preg_match_all('/[\x{4e00}-\x{9fff}]+/u', $text, $matches);
 
         $chineseChars = implode('', $matches[0]);
 
-        // 限制长度，避免预加载HTML过大
+        // Limit length to prevent preload HTML from being too large
         if (mb_strlen($chineseChars) > 200) {
             $chineseChars = mb_substr($chineseChars, 0, 200);
         }
 
-        // 如果没有提取到中文字符，使用默认样本
+        // If no Chinese characters extracted, use default sample
         if (empty($chineseChars)) {
             $chineseChars = '中华人民共和国北京上海广州深圳天津重庆成都西安南京杭州';
         }
@@ -1318,28 +1317,28 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 注册字体
+     * Register fonts
      */
     private function registerFonts(): void
     {
-        // 获取字体目录
+        // Get font directory
         $fontDir = $this->dompdfOptions->getFontDir();
         if (is_array($fontDir)) {
             $fontDir = $fontDir[0];
         }
         $fontDir = $this->fixPath($fontDir);
 
-        // 设置字体优先顺序 - 只保留经过验证的SimHei黑体
+        // Set font priority order - only keep the verified SimHei font
         $priorityFonts = [
-            'simhei.ttf' => 'simhei'  // 使用经过验证的黑体字体
+            'simhei.ttf' => 'simhei'  // Use the verified SimHei font
         ];
 
-        // 从 assets/fonts 读取静态字体文件，生成的文件保存到 cache/fonts
+        // Read static font files from assets/fonts, save generated files to cache/fonts
         $assetsPath = $this->fixPath(GA_PATH . 'assets' . DIRECTORY_SEPARATOR . 'fonts');
 
-        // 首先尝试注册 assets/fonts 目录中的静态字体文件
+        // First try to register static font files from assets/fonts directory
         foreach ($priorityFonts as $fontFile => $fontFamily) {
-            // 检查 assets/fonts 目录中的静态字体文件
+            // Check static font files in assets/fonts directory
             $possiblePaths = [
                 $assetsPath . DIRECTORY_SEPARATOR . $fontFile,
                 $assetsPath . DIRECTORY_SEPARATOR . 'base' . DIRECTORY_SEPARATOR . $fontFile,
@@ -1349,7 +1348,7 @@ class DompdfGenerator extends AbstractPDFGenerator
             foreach ($possiblePaths as $staticFontPath) {
                 $staticFontPath = $this->fixPath($staticFontPath);
                 if (file_exists($staticFontPath)) {
-                    // 注册字体（DOMPDF 会自动在 fontDir 中生成处理后的文件）
+                    // Register font (DOMPDF will automatically generate processed files in fontDir)
                     if ($this->registerFont($fontFamily, $staticFontPath, $fontDir)) {
                         $this->usedChineseFont = $fontFamily;
                         Logger::info("Successfully registered font from assets", [
@@ -1357,31 +1356,31 @@ class DompdfGenerator extends AbstractPDFGenerator
                             'source_path' => $staticFontPath,
                             'work_dir' => $fontDir
                         ]);
-                        return; // 成功注册就返回
+                        return; // Return on successful registration
                     }
                 }
             }
         }
 
-        // 如果内部字体都不可用，尝试系统字体
+        // If internal fonts are unavailable, try system fonts
         if (!$this->usedChineseFont) {
             $this->findAndRegisterSystemFonts();
         }
     }
 
     /**
-     * 查找并注册系统字体
+     * Find and register system fonts
      */
     private function findAndRegisterSystemFonts(): void
     {
-        // 获取字体目录
+        // Get font directory
         $fontDir = $this->dompdfOptions->getFontDir();
         if (is_array($fontDir)) {
             $fontDir = $fontDir[0];
         }
         $fontDir = $this->fixPath($fontDir);
 
-        // 尝试从系统字体目录复制中文字体
+        // Try to copy Chinese fonts from system font directories
         $systemFontDirs = [
             'C:' . DIRECTORY_SEPARATOR . 'Windows' . DIRECTORY_SEPARATOR . 'Fonts',
             DIRECTORY_SEPARATOR . 'Windows' . DIRECTORY_SEPARATOR . 'Fonts',
@@ -1390,9 +1389,9 @@ class DompdfGenerator extends AbstractPDFGenerator
             DIRECTORY_SEPARATOR . 'Library' . DIRECTORY_SEPARATOR . 'Fonts'
         ];
 
-        // 只查找SimHei黑体字体
+        // Only look for SimHei font
         $chineseFonts = [
-            'simhei.ttf' => 'simhei' // 黑体
+            'simhei.ttf' => 'simhei' // SimHei
         ];
 
         foreach ($systemFontDirs as $systemFontDir) {
@@ -1405,7 +1404,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                 $systemFontPath = $this->fixPath($systemFontDir . DIRECTORY_SEPARATOR . $fontFile);
 
                 if (file_exists($systemFontPath)) {
-                    // 直接注册系统字体，DOMPDF 会在 fontDir 中生成处理后的文件
+                    // Register system font directly, DOMPDF will generate processed files in fontDir
                     if ($this->registerFont($fontFamily, $systemFontPath, $fontDir)) {
                         $this->usedChineseFont = $fontFamily;
                         Logger::info("Successfully registered system font", [
@@ -1413,7 +1412,7 @@ class DompdfGenerator extends AbstractPDFGenerator
                             'source_path' => $systemFontPath,
                             'work_dir' => $fontDir
                         ]);
-                        return; // 成功注册一个字体就返回
+                        return; // Return after successfully registering one font
                     }
                 }
             }
@@ -1421,12 +1420,12 @@ class DompdfGenerator extends AbstractPDFGenerator
     }
 
     /**
-     * 注册字体到Dompdf
+     * Register font with Dompdf
      *
-     * @param string $fontFamily 字体名称
-     * @param string $fontPath 字体文件完整路径
-     * @param string $fontDir 字体工作目录（生成的文件保存位置）
-     * @return bool 是否成功注册
+     * @param string $fontFamily Font family name
+     * @param string $fontPath Full path to the font file
+     * @param string $fontDir Font working directory (where generated files are saved)
+     * @return bool Whether registration was successful
      */
     private function registerFont(string $fontFamily, string $fontPath, string $fontDir): bool
     {
@@ -1438,11 +1437,11 @@ class DompdfGenerator extends AbstractPDFGenerator
                 return false;
             }
 
-            // 使用fontlib注册字体
+            // Use fontlib to register font
             if (class_exists('\\Dompdf\\FontMetrics')) {
                 $fontMetrics = new \Dompdf\FontMetrics($this->dompdf->getCanvas(), $this->dompdfOptions);
 
-                // 注册各种风格以确保全面支持
+                // Register various styles for comprehensive support
                 $styles = [
                     ['family' => $fontFamily, 'style' => 'normal', 'weight' => 'normal'],
                     ['family' => $fontFamily, 'style' => 'bold', 'weight' => 'bold'],
@@ -1451,14 +1450,14 @@ class DompdfGenerator extends AbstractPDFGenerator
                 ];
 
                 foreach ($styles as $style) {
-                    // 注册字体，DOMPDF 会自动在 fontDir 中生成处理后的文件
+                    // Register font, DOMPDF will automatically generate processed files in fontDir
                     $fontMetrics->registerFont($style, $fontPath);
                 }
 
-                // 等待字体缓存文件生成
+                // Wait for font cache files to be generated
                 $this->waitForFontCacheGeneration($fontFamily, $fontDir);
 
-                // 强制加载字体，确保字体度量信息立即可用
+                // Force load font to ensure font metric information is immediately available
                 try {
                     $fontMetrics->getFont($fontFamily, 'normal');
                     Logger::info("Font loaded and verified", ['font_family' => $fontFamily]);

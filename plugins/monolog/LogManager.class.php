@@ -4,7 +4,7 @@ namespace Plugins\Monolog;
 
 require_once dirname(dirname(dirname(__FILE__))) . '/system/system.php';
 
-// 引入必要的文件
+// Include necessary files
 require_once GA_COMPOSER_DIR . 'autoload.php';
 
 use Monolog\Logger;
@@ -14,14 +14,14 @@ use Monolog\Formatter\LineFormatter;
 use Monolog\Level;
 
 /**
- * 日志管理类
+ * Log Manager Class
  *
- * 封装了日志记录功能，支持自定义日志名称、文件名和日志级别
- * 支持根据不同的日志级别生成不同的日志文件
+ * Encapsulates logging functionality with support for custom log names, filenames, and log levels
+ * Supports generating separate log files for different log levels
  *
- * 使用示例:
+ * Usage Examples:
  *
- * 1. 创建一个默认的日志管理器实例:
+ * 1. Create a default log manager instance:
  * ```php
  * $logger = new LogManager();
  * $logger->debug('这是一条调试日志');
@@ -30,32 +30,32 @@ use Monolog\Level;
  * $logger->error('这是一条错误日志', ['error_code' => 123]);
  * ```
  *
- * 2. 创建一个自定义的日志管理器实例，指定名称、文件名和日志级别:
+ * 2. Create a custom log manager instance with a specified name, filename, and log level:
  * ```php
  * $logger = new LogManager('api', 'api.log', 'warning');
  * ```
  *
- * 3. 创建一个自定义的日志管理器实例，为每个日志级别创建单独的日志文件:
+ * 3. Create a custom log manager instance that creates separate log files per log level:
  * ```php
  * $logger = new LogManager('api', 'api.log', 'debug', true);
- * // 将生成 api.debug.log, api.info.log, api.warning.log, api.error.log 等文件
+ * // Will generate api.debug.log, api.info.log, api.warning.log, api.error.log, etc.
  * ```
  *
- * 4. 创建一个自定义的日志管理器实例，指定最大保留的日志文件数量:
+ * 4. Create a custom log manager instance with a maximum number of retained log files:
  * ```php
  * $logger = new LogManager('api', 'api.log', 'info', false, 30);
- * // 最多保留30个日志文件，超过后会自动删除最旧的文件
+ * // Retains a maximum of 30 log files; the oldest files are automatically deleted when exceeded
  * ```
  */
 class LogManager
 {
     /**
-     * @var Logger Monolog日志实例
+     * @var Logger Monolog logger instance
      */
     private $logger;
 
     /**
-     * @var array 日志级别映射
+     * @var array Log level mapping
      */
     private static $levelMap = [
         'debug' => Level::Debug,
@@ -69,13 +69,13 @@ class LogManager
     ];
 
     /**
-     * 构造函数
+     * Constructor
      *
-     * @param string $loggerName 日志记录器名称，默认为 'normal'
-     * @param string $logFileName 日志文件名，默认为 'error.log'
-     * @param string|Level $level 日志级别，默认为 'info'
-     * @param bool $separateLogFiles 是否根据日志级别生成不同的日志文件，默认为 false
-     * @param int $maxFiles 最大保留的日志文件数量，默认为 7
+     * @param string $loggerName Logger name, defaults to 'normal'
+     * @param string $logFileName Log filename, defaults to 'error.log'
+     * @param string|Level $level Log level, defaults to 'info'
+     * @param bool $separateLogFiles Whether to generate separate log files per log level, defaults to false
+     * @param int $maxFiles Maximum number of retained log files, defaults to 7
      */
     public function __construct(
         $loggerName = 'normal',
@@ -92,29 +92,29 @@ class LogManager
         $this->prepareLogDirectory();
         $this->fixExistingLogPermissions($logFileName);
 
-        // 将字符串级别转换为 Monolog\Level 对象
+        // Convert string level to Monolog\Level object
         if (is_string($level)) {
             $level = strtolower($level);
             $level = self::$levelMap[$level] ?? Level::Info;
         }
 
         if ($separateLogFiles) {
-            // 为每个日志级别创建单独的处理器
+            // Create separate handlers for each log level
             foreach (self::$levelMap as $levelName => $levelObj) {
                 $logFile = GA_CACHE_DIR . pathinfo($logFileName, PATHINFO_FILENAME) . '.' . $levelName . '.log';
                 $handler = new StreamHandler($logFile, $levelObj, true, 0666);
                 $handler->setFormatter($formatter);
 
-                // 只处理特定级别的日志
+                // Only process logs of the specified level
                 $handler->setLevel($levelObj);
 
                 $this->logger->pushHandler($handler);
             }
         } else {
-            // 使用单一日志文件
+            // Use a single log file
             $logFile = GA_CACHE_DIR . $logFileName;
 
-            // 使用 RotatingFileHandler 实现日志文件轮转
+            // Use RotatingFileHandler for log file rotation
             $handler = new RotatingFileHandler($logFile, $maxFiles, $level, true, 0666);
             $handler->setFormatter($formatter);
 
@@ -123,7 +123,7 @@ class LogManager
     }
 
     /**
-     * 准备日志目录权限
+     * Prepare log directory permissions
      */
     private function prepareLogDirectory(): void
     {
@@ -135,7 +135,7 @@ class LogManager
     }
 
     /**
-     * 尽量修复已有日志文件权限，便于 Apache / CLI 混合使用
+     * Attempt to fix existing log file permissions for mixed Apache/CLI usage
      */
     private function fixExistingLogPermissions(string $logFileName): void
     {
@@ -154,7 +154,7 @@ class LogManager
     }
 
     /**
-     * 获取日志记录器实例
+     * Get the logger instance
      *
      * @return Logger
      */
@@ -164,24 +164,24 @@ class LogManager
     }
 
     /**
-     * 记录日志
+     * Log a message
      *
-     * @param string|Level $level 日志级别
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string|Level $level Log level
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function log($level, $message, $context = [])
     {
-        // 获取调用者的信息
+        // Get caller information
         $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2);
         $caller = $trace[1] ?? $trace[0];
 
-        // 添加文件名和行号到上下文
+        // Add filename and line number to context
         $context['file'] = $caller['file'] ?? 'unknown';
         $context['line'] = $caller['line'] ?? 'unknown';
 
-        // 将字符串级别转换为 Monolog\Level 对象
+        // Convert string level to Monolog\Level object
         if (is_string($level)) {
             $level = strtolower($level);
             $level = self::$levelMap[$level] ?? Level::Info;
@@ -191,10 +191,10 @@ class LogManager
     }
 
     /**
-     * 记录调试日志
+     * Log a debug message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function debug($message, $context = [])
@@ -203,10 +203,10 @@ class LogManager
     }
 
     /**
-     * 记录信息日志
+     * Log an info message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function info($message, $context = [])
@@ -215,10 +215,10 @@ class LogManager
     }
 
     /**
-     * 记录通知日志
+     * Log a notice message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function notice($message, $context = [])
@@ -227,10 +227,10 @@ class LogManager
     }
 
     /**
-     * 记录警告日志
+     * Log a warning message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function warning($message, $context = [])
@@ -239,10 +239,10 @@ class LogManager
     }
 
     /**
-     * 记录错误日志
+     * Log an error message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function error($message, $context = [])
@@ -251,10 +251,10 @@ class LogManager
     }
 
     /**
-     * 记录严重错误日志
+     * Log a critical message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function critical($message, $context = [])
@@ -263,10 +263,10 @@ class LogManager
     }
 
     /**
-     * 记录警报日志
+     * Log an alert message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function alert($message, $context = [])
@@ -275,10 +275,10 @@ class LogManager
     }
 
     /**
-     * 记录紧急日志
+     * Log an emergency message
      *
-     * @param string $message 日志消息
-     * @param array $context 上下文信息
+     * @param string $message Log message
+     * @param array $context Context information
      * @return void
      */
     public function emergency($message, $context = [])

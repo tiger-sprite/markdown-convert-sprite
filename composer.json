@@ -1,13 +1,21 @@
 {
     "name": "ga-convert/export-pdf",
-    "description": "Convert Markdown to PDF with GitHub style",
+    "description": "Convert Markdown to PDF with GitHub style — a powerful PHP Markdown-to-PDF converter supporting Dompdf and wkhtmltopdf engines",
     "type": "library",
+    "license": "MIT",
+    "version": "1.0.0",
     "require": {
         "php": ">=7.2",
+        "ext-mbstring": "*",
+        "ext-gd": "*",
         "cebe/markdown": "^1.2",
         "knplabs/knp-snappy": "^1.4",
         "dompdf/dompdf": "^2.0",
         "monolog/monolog": "^3.9"
+    },
+    "require-dev": {
+        "ext-dom": "*",
+        "ext-libxml": "*"
     },
     "config": {
         "vendor-dir": "composer/ga"
@@ -17,11 +25,24 @@
             "GAConvert\\ExportPDF\\": "ga-convert/exportPDF/"
         }
     },
+    "homepage": "https://github.com/tiger-sprite/markdown-convert-sprite",
+    "support": {
+        "issues": "https://github.com/tiger-sprite/markdown-convert-sprite/issues",
+        "source": "https://github.com/tiger-sprite/markdown-convert-sprite"
+    },
     "authors": [
         {
-            "name": "GA Convert",
+            "name": "adam",
             "email": "dev@ebf.hk"
         }
+    ],
+    "keywords": [
+        "markdown",
+        "pdf",
+        "converter",
+        "dompdf",
+        "wkhtmltopdf",
+        "export"
     ],
     "minimum-stability": "stable"
 }

@@ -2,7 +2,7 @@
 /**
  * APIController.php
  *
- * API 控制器，处理 HTTP 请求
+ * API Controller - Handles HTTP requests
  */
 
 namespace GAConvert\ExportPDF\Controller;
@@ -13,20 +13,20 @@ use GAConvert\ExportPDF\module\MarkdownParser;
 class APIController
 {
     /**
-     * 处理 API 请求
+     * Handle API request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     public function handleRequest(array $request): array
     {
         try {
-            // 验证请求
+            // Validate request
             if (!isset($request['action'])) {
                 return $this->error('Missing required parameter: action');
             }
 
-            // 根据 action 处理请求
+            // Handle request based on action
             switch ($request['action']) {
                 case 'convert':
                     return $this->handleConvert($request);
@@ -52,30 +52,30 @@ class APIController
     }
 
     /**
-     * 处理转换请求
+     * Handle conversion request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     private function handleConvert(array $request): array
     {
-        // 验证请求
+        // Validate request
         if (!isset($request['markdown'])) {
             return $this->error('Missing required parameter: markdown');
         }
 
-        // 获取参数
+        // Get parameters
         $markdown = $request['markdown'];
-        $generator = $request['generator'] ?? 'dompdf'; // 默认使用 DomPDF
+        $generator = $request['generator'] ?? 'dompdf'; // Default to DomPDF
         $options = $request['options'] ?? [];
         $download = isset($request['download']) ? (bool)$request['download'] : false;
         $outputPath = $request['output_path'] ?? null;
 
         try {
-            // 创建 PDF 生成器
+            // Create PDF generator
             $pdfGenerator = PDFGeneratorFactory::create($generator, $options);
 
-            // 生成 PDF
+            // Generate PDF
             $result = $pdfGenerator->generateFromMarkdown([
                 'markdown' => $markdown,
                 'outputPath' => $outputPath,
@@ -86,14 +86,14 @@ class APIController
                 return $this->error('Failed to generate PDF');
             }
 
-            // 如果指定了输出路径，返回成功信息
+            // If output path is specified, return success info
             if ($outputPath) {
                 return $this->success([
                     'output_path' => $outputPath
                 ]);
             }
 
-            // 否则返回 PDF 内容（Base64 编码）
+            // Otherwise return PDF content (Base64 encoded)
             return $this->success([
                 'pdf_content' => base64_encode($result),
                 'download' => $download
@@ -104,37 +104,37 @@ class APIController
     }
 
     /**
-     * 处理文件转换请求
+     * Handle file conversion request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     private function handleConvertFile(array $request): array
     {
-        // 验证请求
+        // Validate request
         if (!isset($request['input_path'])) {
             return $this->error('Missing required parameter: input_path');
         }
 
-        // 获取参数
+        // Get parameters
         $filePath = $request['input_path'];
         $outputPath = $request['output_path'] ?? $this->getOutputPath($filePath);
         $generator = $request['generator'] ?? 'dompdf';
         $options = $request['options'] ?? [];
 
-        // 检查文件是否存在
+        // Check if file exists
         if (!file_exists($filePath)) {
             return $this->error("File not found: {$filePath}");
         }
 
         try {
-            // 读取 Markdown 内容
+            // Read Markdown content
             $markdown = file_get_contents($filePath);
 
-            // 创建 PDF 生成器
+            // Create PDF generator
             $pdfGenerator = PDFGeneratorFactory::create($generator, $options);
 
-            // 生成 PDF
+            // Generate PDF
             $result = $pdfGenerator->generateFromMarkdown([
                 'markdown' => $markdown,
                 'outputPath' => $outputPath,
@@ -155,36 +155,36 @@ class APIController
     }
 
     /**
-     * 处理批量转换请求
+     * Handle batch conversion request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     private function handleBatchConvert(array $request): array
     {
-        // 验证请求
+        // Validate request
         if (!isset($request['input_dir'])) {
             return $this->error('Missing required parameter: input_dir');
         }
 
-        // 获取参数
+        // Get parameters
         $inputDir = $request['input_dir'];
         $outputDir = $request['output_dir'] ?? $inputDir;
-        $generator = $request['generator'] ?? 'dompdf'; // 默认使用 DomPDF
+        $generator = $request['generator'] ?? 'dompdf'; // Default to DomPDF
         $options = $request['options'] ?? [];
 
-        // 检查目录是否存在
+        // Check if directory exists
         if (!is_dir($inputDir)) {
             return $this->error("Directory not found: {$inputDir}");
         }
 
-        // 创建输出目录
+        // Create output directory
         if (!is_dir($outputDir) && !mkdir($outputDir, 0755, true)) {
             return $this->error("Failed to create output directory: {$outputDir}");
         }
 
         try {
-            // 获取 Markdown 文件
+            // Get Markdown files
             $files = glob($inputDir . '/*.{md,markdown}', GLOB_BRACE);
 
             if (empty($files)) {
@@ -194,20 +194,20 @@ class APIController
                 ]);
             }
 
-            // 创建 PDF 生成器
+            // Create PDF generator
             $pdfGenerator = PDFGeneratorFactory::create($generator, $options);
 
-            // 转换每个文件
+            // Convert each file
             $results = [];
 
             foreach ($files as $file) {
                 $outputPath = $outputDir . '/' . basename($file, pathinfo($file, PATHINFO_EXTENSION)) . 'pdf';
 
                 try {
-                    // 读取 Markdown 内容
+                    // Read Markdown content
                     $markdown = file_get_contents($file);
 
-                    // 生成 PDF
+                    // Generate PDF
                     $result = $pdfGenerator->generateFromMarkdown([
                         'markdown' => $markdown,
                         'outputPath' => $outputPath,
@@ -237,19 +237,19 @@ class APIController
     }
 
     /**
-     * 处理检查支持请求
+     * Handle check support request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     private function handleCheckSupport(array $request): array
     {
         try {
-            // 检查 wkhtmltopdf 支持
+            // Check wkhtmltopdf support
             $wkhtmltopdf = new \GAConvert\ExportPDF\module\WkhtmltopdfGenerator();
             $wkhtmltopdfSupported = $wkhtmltopdf->isSupported();
 
-            // 检查 dompdf 支持
+            // Check dompdf support
             $dompdf = new \GAConvert\ExportPDF\module\DompdfGenerator();
             $dompdfSupported = $dompdf->isSupported();
 
@@ -264,10 +264,10 @@ class APIController
     }
 
     /**
-     * 获取 PDF 输出路径
+     * Get PDF output path
      *
-     * @param string $inputPath 输入文件路径
-     * @return string 输出文件路径
+     * @param string $inputPath Input file path
+     * @return string Output file path
      */
     private function getOutputPath(string $inputPath): string
     {
@@ -276,20 +276,20 @@ class APIController
     }
 
     /**
-     * 处理Markdown转HTML请求
+     * Handle Markdown to HTML conversion request
      *
-     * @param array $request 请求数据
-     * @return array 响应数据
+     * @param array $request Request data
+     * @return array Response data
      */
     private function handleMarkdownToHtml(array $request): array
     {
-        // 验证请求
+        // Validate request
         if (!isset($request['markdown'])) {
             return $this->error('Missing required parameter: markdown');
         }
 
         try {
-            // 解析Markdown
+            // Parse Markdown
             $parser = new MarkdownParser();
             $result = $parser->parse($request['markdown']);
 
@@ -300,10 +300,10 @@ class APIController
     }
 
     /**
-     * 返回成功响应
+     * Return success response
      *
-     * @param array $data 响应数据
-     * @return array 响应数组
+     * @param array $data Response data
+     * @return array Response array
      */
     private function success(array $data = []): array
     {
@@ -315,11 +315,11 @@ class APIController
     }
 
     /**
-     * 返回错误响应
+     * Return error response
      *
-     * @param string $message 错误消息
-     * @param int $code 错误代码
-     * @return array 响应数组
+     * @param string $message Error message
+     * @param int $code Error code
+     * @return array Response array
      */
     private function error(string $message, int $code = 0): array
     {
